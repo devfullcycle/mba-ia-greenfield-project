@@ -17,7 +17,9 @@ import { envValidationSchema } from './config/env.validation';
       isGlobal: true,
       load: [appConfig, authConfig, databaseConfig, mailConfig, swaggerConfig],
       validationSchema: envValidationSchema,
-      validationOptions: { allowUnknown: true, abortEarly: false },
+      validationOptions: {
+        libraryOptions: { allowUnknown: true, abortEarly: false },
+      },
     }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],

@@ -53,6 +53,12 @@ describe('Auth (e2e)', () => {
   beforeEach(async () => {
     await cleanAllTables(dataSource);
     throttlerStorage.storage.clear();
+    // @nestjs/throttler 6.8 keeps per-hit timestamps in a private `hitExpirations`
+    // map that `storage.clear()` does not reset, so the stale hits would restore
+    // the counters and keep returning 429 across tests.
+    (
+      throttlerStorage as unknown as { hitExpirations: Map<string, unknown> }
+    ).hitExpirations.clear();
   });
 
   async function captureConfirmationToken(
@@ -694,6 +700,12 @@ describe('Rate Limiting (e2e)', () => {
   beforeEach(async () => {
     await cleanAllTables(dataSource);
     throttlerStorage.storage.clear();
+    // @nestjs/throttler 6.8 keeps per-hit timestamps in a private `hitExpirations`
+    // map that `storage.clear()` does not reset, so the stale hits would restore
+    // the counters and keep returning 429 across tests.
+    (
+      throttlerStorage as unknown as { hitExpirations: Map<string, unknown> }
+    ).hitExpirations.clear();
   });
 
   it('returns 429 on the 11th request to an auth endpoint within the ttl window', async () => {
