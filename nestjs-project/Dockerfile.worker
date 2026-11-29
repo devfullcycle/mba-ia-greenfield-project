@@ -1,0 +1,10 @@
+FROM node:24.15-slim
+
+# ffmpeg ships ffprobe as well, which the processing job needs.
+RUN apt update && apt install -y ffmpeg && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /home/node/app
+
+USER node
+
+CMD [ "tail", "-f", "/dev/null" ]

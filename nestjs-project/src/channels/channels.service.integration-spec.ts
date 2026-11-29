@@ -89,4 +89,29 @@ describe('ChannelsService (integration)', () => {
       expect(channels).toHaveLength(2);
     });
   });
+
+  describe('getByUserId', () => {
+    it('returns the channel owned by the user', async () => {
+      const user = await userRepository.save(
+        userRepository.create({
+          email: 'lookup@example.com',
+          password: 'hashed',
+        }),
+      );
+      const created = await channelsService.createChannel(
+        user.id,
+        'lookup@example.com',
+      );
+
+      const found = await channelsService.getByUserId(user.id);
+
+      expect(found.id).toBe(created.id);
+    });
+
+    it('throws CHANNEL_NOT_FOUND for a user without a channel', async () => {
+      await expect(
+        channelsService.getByUserId('00000000-0000-4000-8000-000000000001'),
+      ).rejects.toMatchObject({ errorCode: 'CHANNEL_NOT_FOUND' });
+    });
+  });
 });
