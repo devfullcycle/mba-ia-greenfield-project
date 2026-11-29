@@ -131,6 +131,7 @@ describe('GET /videos/:publicId/download-url (e2e)', () => {
   async function createVideo(
     owner: AuthedUser,
     status: VideoStatus,
+    originalFilename: string | null = null,
   ): Promise<Video> {
     const user = await dataSource
       .getRepository(User)
@@ -149,13 +150,14 @@ describe('GET /videos/:publicId/download-url (e2e)', () => {
         status,
         storage_key: storageKey,
         declared_size_bytes: CONTENT.length,
+        original_filename: originalFilename,
       }),
     );
   }
 
   it('returns a URL that the storage answers as an attachment', async () => {
     const owner = await loginAsConfirmedUser();
-    const video = await createVideo(owner, VideoStatus.READY);
+    const video = await createVideo(owner, VideoStatus.READY, 'holiday.mp4');
 
     const res = await request(app.getHttpServer())
       .get(`/videos/${video.public_id}/download-url`)
@@ -172,7 +174,9 @@ describe('GET /videos/:publicId/download-url (e2e)', () => {
       'GET',
     );
     expect(downloaded.status).toBe(200);
-    expect(downloaded.headers['content-disposition']).toMatch(/^attachment/);
+    expect(downloaded.headers['content-disposition']).toMatch(
+      new RegExp(`^attachment; filename="holiday-${video.public_id}\\.mp4"`),
+    );
     expect(downloaded.body.equals(CONTENT)).toBe(true);
   });
 

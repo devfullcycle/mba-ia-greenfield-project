@@ -6,6 +6,7 @@ import { VerificationToken } from '../auth/entities/verification-token.entity';
 import { CreateUsersAndChannels1775687773260 } from './migrations/1775687773260-CreateUsersAndChannels';
 import { CreateAuthTokens1777579850478 } from './migrations/1777579850478-CreateAuthTokens';
 import { CreateVideosTable1795916413313 } from './migrations/1795916413313-CreateVideosTable';
+import { AddOriginalFilenameToVideos1795974334647 } from './migrations/1795974334647-AddOriginalFilenameToVideos';
 import { Video } from '../videos/entities/video.entity';
 import { createTestDataSource } from '../test/create-test-data-source';
 
@@ -30,6 +31,7 @@ describe('Database migrations (integration)', () => {
           CreateUsersAndChannels1775687773260,
           CreateAuthTokens1777579850478,
           CreateVideosTable1795916413313,
+          AddOriginalFilenameToVideos1795974334647,
         ],
       },
     );
@@ -60,7 +62,7 @@ describe('Database migrations (integration)', () => {
   it('should apply all migrations and create all five tables', async () => {
     const ranMigrations = await dataSource.runMigrations();
 
-    expect(ranMigrations).toHaveLength(3);
+    expect(ranMigrations).toHaveLength(4);
 
     const result = await dataSource.query<{ table_name: string }[]>(
       `SELECT table_name FROM information_schema.tables
@@ -79,7 +81,18 @@ describe('Database migrations (integration)', () => {
     ]);
   });
 
-  it('should revert the last migration and remove the videos table and its enum', async () => {
+  it('should revert the last migration and remove the original_filename column', async () => {
+    await dataSource.undoLastMigration();
+
+    const columns = await dataSource.query<{ column_name: string }[]>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'videos'
+         AND column_name = 'original_filename'`,
+    );
+    expect(columns).toHaveLength(0);
+  });
+
+  it('should revert the videos migration and remove the videos table and its enum', async () => {
     await dataSource.undoLastMigration();
 
     const tables = await dataSource.query<{ table_name: string }[]>(

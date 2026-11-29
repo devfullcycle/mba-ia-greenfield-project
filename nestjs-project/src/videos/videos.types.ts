@@ -3,6 +3,7 @@ import type { VideoStatus } from './video-status.enum';
 export interface InitUploadInput {
   sizeBytes: number;
   contentType: string;
+  fileName?: string;
 }
 
 export interface InitUploadResult {

@@ -129,6 +129,27 @@ describe('VideosService (upload flow)', () => {
       });
     });
 
+    it('stores the sanitized original file name, or null when none is sent', async () => {
+      await service.initUpload(CHANNEL_ID, {
+        sizeBytes: ONE_MIB,
+        contentType: 'video/mp4',
+        fileName: 'C:\\Users\\me\\holiday "2026".mp4',
+      });
+      await service.initUpload(CHANNEL_ID, {
+        sizeBytes: ONE_MIB,
+        contentType: 'video/mp4',
+      });
+
+      expect(repository.save).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ original_filename: 'holiday 2026.mp4' }),
+      );
+      expect(repository.save).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ original_filename: null }),
+      );
+    });
+
     it('aborts the multipart upload and rethrows when saving the draft fails', async () => {
       const dbError = new Error('insert failed');
       repository.save.mockRejectedValueOnce(dbError);

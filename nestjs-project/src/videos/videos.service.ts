@@ -6,6 +6,11 @@ import { customAlphabet } from 'nanoid';
 import { Repository } from 'typeorm';
 import { VIDEO_PROCESSING_QUEUE } from '../queue/queue.constants';
 import { StorageService } from '../storage/storage.service';
+import {
+  buildContentDisposition,
+  buildDownloadFilename,
+  sanitizeOriginalFileName,
+} from './download-filename';
 import { Video } from './entities/video.entity';
 import {
   InvalidPartNumberException,
@@ -76,6 +81,7 @@ export class VideosService {
           storage_key: storageKey,
           upload_id: uploadId,
           declared_size_bytes: input.sizeBytes,
+          original_filename: sanitizeOriginalFileName(input.fileName),
         }),
       );
     } catch (error) {
@@ -243,7 +249,9 @@ export class VideosService {
     const video = await this.findReadyVideo(channelId, publicId);
     const url = await this.storage.getObjectUrl(video.storage_key, {
       expiresIn: PLAYBACK_URL_EXPIRES_IN_SECONDS,
-      responseContentDisposition: `attachment; filename="${video.public_id}"`,
+      responseContentDisposition: buildContentDisposition(
+        buildDownloadFilename(video.public_id, video.original_filename),
+      ),
     });
     return { url, expiresInSeconds: PLAYBACK_URL_EXPIRES_IN_SECONDS };
   }

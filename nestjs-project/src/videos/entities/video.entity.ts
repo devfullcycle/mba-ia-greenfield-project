@@ -53,6 +53,9 @@ export class Video {
   @Column({ type: 'jsonb', nullable: true })
   metadata: Record<string, unknown> | null;
 
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  original_filename: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   thumbnail_key: string | null;
 

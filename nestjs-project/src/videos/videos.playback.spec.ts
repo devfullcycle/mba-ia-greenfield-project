@@ -26,6 +26,7 @@ function buildVideo(overrides: Partial<Video> = {}): Video {
     metadata: { streams: [] },
     thumbnail_key: THUMBNAIL_KEY,
     failure_reason: null,
+    original_filename: null,
     ...overrides,
   } as Video;
 }
@@ -139,7 +140,7 @@ describe('VideosService (playback)', () => {
   });
 
   describe('getDownloadUrl', () => {
-    it('asks for a Content-Disposition attachment URL', async () => {
+    it('names the file after the public id when no original name was sent', async () => {
       repository.findOne.mockResolvedValue(buildVideo());
 
       const result = await service.getDownloadUrl(CHANNEL_ID, PUBLIC_ID);
@@ -147,7 +148,20 @@ describe('VideosService (playback)', () => {
       expect(result.expiresInSeconds).toBe(PLAYBACK_URL_EXPIRES_IN_SECONDS);
       expect(storage.getObjectUrl).toHaveBeenCalledWith(STORAGE_KEY, {
         expiresIn: PLAYBACK_URL_EXPIRES_IN_SECONDS,
-        responseContentDisposition: `attachment; filename="${PUBLIC_ID}"`,
+        responseContentDisposition: `attachment; filename="${PUBLIC_ID}"; filename*=UTF-8''${PUBLIC_ID}`,
+      });
+    });
+
+    it('names the file {name}-{publicId}.{extension} from the original file name', async () => {
+      repository.findOne.mockResolvedValue(
+        buildVideo({ original_filename: 'holiday.MP4' }),
+      );
+
+      await service.getDownloadUrl(CHANNEL_ID, PUBLIC_ID);
+
+      expect(storage.getObjectUrl).toHaveBeenCalledWith(STORAGE_KEY, {
+        expiresIn: PLAYBACK_URL_EXPIRES_IN_SECONDS,
+        responseContentDisposition: `attachment; filename="holiday-${PUBLIC_ID}.mp4"; filename*=UTF-8''holiday-${PUBLIC_ID}.mp4`,
       });
     });
 

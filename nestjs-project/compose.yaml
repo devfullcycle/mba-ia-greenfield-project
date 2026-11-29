@@ -48,7 +48,8 @@ services:
       - "8025:8025"
 
   minio:
-    image: chainguard/minio:latest
+    # Pinned by digest: Chainguard's free tier only publishes `latest`, which can change under us.
+    image: chainguard/minio:latest@sha256:37919418497f2f8ac6ef5c18760fcd01d1c8f2d17d36723fae0cb2fae67d8093
     command: ["server", "/data", "--console-address", ":9001"]
     ports:
       - "9000:9000"
@@ -60,7 +61,7 @@ services:
       - minio-data:/data
 
   minio-init:
-    image: chainguard/minio-client:latest
+    image: chainguard/minio-client:latest@sha256:fb4aa7b83201397efcee6753428b18c680b8853ee5d9f2e6eb658bc2a1a113c4
     depends_on:
       - minio
     environment:

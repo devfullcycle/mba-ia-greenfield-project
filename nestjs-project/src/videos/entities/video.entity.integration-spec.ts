@@ -3,6 +3,7 @@ import { Channel } from '../../channels/entities/channel.entity';
 import { CreateAuthTokens1777579850478 } from '../../database/migrations/1777579850478-CreateAuthTokens';
 import { CreateUsersAndChannels1775687773260 } from '../../database/migrations/1775687773260-CreateUsersAndChannels';
 import { CreateVideosTable1795916413313 } from '../../database/migrations/1795916413313-CreateVideosTable';
+import { AddOriginalFilenameToVideos1795974334647 } from '../../database/migrations/1795974334647-AddOriginalFilenameToVideos';
 import {
   cleanAllTables,
   createTestDataSource,
@@ -31,6 +32,7 @@ describe('Video entity (integration)', () => {
         CreateUsersAndChannels1775687773260,
         CreateAuthTokens1777579850478,
         CreateVideosTable1795916413313,
+        AddOriginalFilenameToVideos1795974334647,
       ],
     });
     await dataSource.initialize();

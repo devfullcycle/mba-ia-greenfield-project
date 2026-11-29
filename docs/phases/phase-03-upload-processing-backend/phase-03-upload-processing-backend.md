@@ -502,6 +502,7 @@ Entidade nova (`phase-03-upload-processing-backend/TD-07`: tabela `videos` com c
 | owner | _undetermined — nenhum TD diz se o vídeo pertence a um usuário ou a um canal_ | not null — seguir a convenção das entidades `User`/`Channel` existentes na hora de implementar |
 | status | enum | not null — valores do ciclo de vida e transições conforme a Option A do `TD-07`; as transições são validadas no service; os valores são o contrato lido pelo frontend e entram no `openapi.json` |
 | storage_key | varchar | not null — chave do objeto original no storage _(plan-defined)_ |
+| original_filename | varchar(255) | nullable — nome original do arquivo, sem caminho nem aspas, enviado em `fileName` no `POST /videos`; compõe o nome do arquivo baixado _(plan-defined)_ |
 | upload_id | varchar | nullable — id do multipart upload no storage, usado em `part-urls`, `complete` e na limpeza (`TD-02`, `TD-10`) |
 | declared_size_bytes | bigint | not null — tamanho declarado no início do upload e conferido no `complete` (`TD-10`) |
 | duration_seconds | numeric | nullable — preenchido pelo worker (capacidade "extração de duração e metadados", `TD-05`) |
@@ -529,6 +530,7 @@ Início do upload (`init`): pré-cadastra o vídeo como rascunho e abre o multip
 **Request body:**
 - sizeBytes: integer, required — tamanho do arquivo; positivo e no máximo 10GB (`TD-10`)
 - contentType: string, required — tipo de mídia declarado do vídeo
+- fileName: string, optional — nome original do arquivo (por exemplo `ferias.mp4`), até 255 caracteres. Dá o nome e a extensão do arquivo baixado: `{nome}-{publicId}.{extensão}`; sem ele o download se chama `{publicId}`
 
 **Response 201:**
 - publicId: string — id curto único do vídeo (`TD-08`)

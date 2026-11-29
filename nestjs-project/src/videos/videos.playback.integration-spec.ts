@@ -7,6 +7,7 @@ import { DataSource, Repository } from 'typeorm';
 import { CreateAuthTokens1777579850478 } from '../database/migrations/1777579850478-CreateAuthTokens';
 import { CreateUsersAndChannels1775687773260 } from '../database/migrations/1775687773260-CreateUsersAndChannels';
 import { CreateVideosTable1795916413313 } from '../database/migrations/1795916413313-CreateVideosTable';
+import { AddOriginalFilenameToVideos1795974334647 } from '../database/migrations/1795974334647-AddOriginalFilenameToVideos';
 import { Channel } from '../channels/entities/channel.entity';
 import queueConfig from '../config/queue.config';
 import storageConfig from '../config/storage.config';
@@ -52,6 +53,7 @@ describe('VideosService (playback, integration)', () => {
               CreateUsersAndChannels1775687773260,
               CreateAuthTokens1777579850478,
               CreateVideosTable1795916413313,
+              AddOriginalFilenameToVideos1795974334647,
             ],
           }).options,
         ),
@@ -104,6 +106,7 @@ describe('VideosService (playback, integration)', () => {
   async function createVideo(
     channel: Channel,
     status: VideoStatus,
+    originalFilename: string | null = null,
   ): Promise<Video> {
     const publicId = `play${String(counter).padStart(7, '0')}${status.length}`;
     const key = `videos/${publicId}/original`;
@@ -115,6 +118,7 @@ describe('VideosService (playback, integration)', () => {
         status,
         storage_key: key,
         declared_size_bytes: CONTENT.length,
+        original_filename: originalFilename,
       }),
     );
   }
@@ -140,7 +144,11 @@ describe('VideosService (playback, integration)', () => {
 
   it('gives a download URL that the storage serves as an attachment', async () => {
     const channel = await createChannel();
-    const video = await createVideo(channel, VideoStatus.READY);
+    const video = await createVideo(
+      channel,
+      VideoStatus.READY,
+      'Férias 2026.mp4',
+    );
 
     const { url } = await service.getDownloadUrl(channel.id, video.public_id);
     const response = await requestPresigned(
@@ -150,8 +158,9 @@ describe('VideosService (playback, integration)', () => {
     );
 
     expect(response.status).toBe(200);
+    const encoded = `F%C3%A9rias%202026-${video.public_id}.mp4`;
     expect(response.headers['content-disposition']).toBe(
-      `attachment; filename="${video.public_id}"`,
+      `attachment; filename="F_rias 2026-${video.public_id}.mp4"; filename*=UTF-8''${encoded}`,
     );
   });
 

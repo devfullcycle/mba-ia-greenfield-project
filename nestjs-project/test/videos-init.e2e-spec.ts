@@ -116,7 +116,11 @@ describe('POST /videos (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/videos')
       .set('Authorization', `Bearer ${accessToken}`)
-      .send({ sizeBytes: 5242880, contentType: 'video/mp4' });
+      .send({
+        sizeBytes: 5242880,
+        contentType: 'video/mp4',
+        fileName: 'holiday.mp4',
+      });
 
     expect(res.status).toBe(201);
     const body = res.body as InitBody;
@@ -128,6 +132,7 @@ describe('POST /videos (e2e)', () => {
     const row = await videoRepository.findOneBy({ public_id: body.publicId });
     expect(row).not.toBeNull();
     expect(row?.declared_size_bytes).toBe(5242880);
+    expect(row?.original_filename).toBe('holiday.mp4');
   });
 
   it('rejects a declared size above 10GB with UPLOAD_SIZE_EXCEEDED and creates no video', async () => {
