@@ -8,7 +8,12 @@ const requiredEnv = {
   JWT_REFRESH_SECRET: 'refresh-secret',
 };
 
-const validate = (env: Record<string, string>) =>
+interface EnvValidationResult {
+  value: Record<string, unknown>;
+  error?: Error;
+}
+
+const validate = (env: Record<string, string>): EnvValidationResult =>
   envValidationSchema.validate(
     { ...requiredEnv, ...env },
     { allowUnknown: true, abortEarly: false },
