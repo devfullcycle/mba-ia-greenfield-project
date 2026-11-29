@@ -661,6 +661,8 @@ Formato herdado de `phase-02-auth/TD-07`: `{ statusCode, error, message }` com c
 | UPLOAD_SIZE_MISMATCH | 422 | Tamanho real do objeto diferente do declarado, conferido no `complete` |
 | VIDEO_NOT_FOUND | 404 | Vídeo inexistente ou pertencente a outro dono |
 | INVALID_VIDEO_STATE | 409 | Operação de upload em vídeo fora do estado de upload |
+| INVALID_PART_NUMBER | 400 | Número de parte fora do intervalo `1..partCount` do vídeo no `part-urls` |
+| CHANNEL_NOT_FOUND | 404 | Usuário autenticado sem canal. Todo usuário cadastrado tem canal, então indica estado inconsistente; não é erro de cliente, mas o código de domínio mantém o diagnóstico no log e na resposta |
 | VIDEO_NOT_READY | 409 | Pedido de streaming ou download antes de o vídeo estar processado |
 
 ### Events/Messages
