@@ -1,0 +1,28 @@
+# Configuração do Codex neste projeto (equivale ao .mcp.json do Claude Code).
+# Arquivos .codex/ de projeto só são carregados quando o projeto é marcado como "trusted" no Codex.
+
+# As instruções (AGENTS.md raiz + subprojeto) somam mais de 24 KB; o padrão do Codex é 32 KB.
+project_doc_max_bytes = 65536
+
+[mcp_servers.context7]
+# Documentação oficial das libs (exigido pelo CLAUDE.md/AGENTS.md antes de implementar).
+command = "npx"
+args = ["-y", "@upstash/context7-mcp"]
+# No Windows nativo, se o npx não iniciar, troque por:
+# command = "cmd"
+# args = ["/c", "npx", "-y", "@upstash/context7-mcp"]
+
+[mcp_servers.postgres]
+# Roda no host (fora do Docker), por isso usa localhost:5432 (porta publicada pelo compose).
+command = "npx"
+args = [
+  "-y",
+  "@modelcontextprotocol/server-postgres",
+  "postgresql://streamtube:streamtube@localhost/streamtube",
+]
+
+[mcp_servers.figma]
+# Só é usado pelas skills de frontend/Figma (fora do escopo da Fase 03).
+# Habilite com enabled = true depois de abrir o servidor MCP do Figma Dev Mode.
+url = "http://127.0.0.1:3845/mcp"
+enabled = false

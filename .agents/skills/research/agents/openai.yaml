@@ -1,0 +1,4 @@
+# Equivale ao `disable-model-invocation: true` do Claude Code:
+# a skill so roda quando chamada explicitamente (`$research`).
+policy:
+  allow_implicit_invocation: false
