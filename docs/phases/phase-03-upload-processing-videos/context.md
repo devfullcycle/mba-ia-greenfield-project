@@ -4,7 +4,7 @@ name: phase-03-upload-processing-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-05T07:12:36.369776500-03:00"
   docs/decisions/technical-decisions-phase-03-upload-processing-videos.md: "2026-12-06T16:25:23.029471400-03:00"
-  docs/phases/phase-03-upload-processing-videos/library-refs.md: "2026-12-06T16:25:39.957982300-03:00"
+  docs/phases/phase-03-upload-processing-videos/library-refs.md: "2026-12-06T16:33:41.976221200-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-05T07:12:36.354013600-03:00"
   docs/phases/phase-01-configuracao-base/context.md: "2026-12-05T07:12:36.354013600-03:00"
   docs/phases/phase-02-auth/context.md: "2026-12-05T07:12:36.369776500-03:00"

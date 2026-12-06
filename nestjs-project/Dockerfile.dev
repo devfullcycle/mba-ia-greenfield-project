@@ -1,9 +1,22 @@
-FROM node:25.6.0-slim
+FROM node:25.6.0-slim AS base
 
 RUN apt update && apt install -y procps curl
 
 WORKDIR /home/node/app
 
+# Video worker: same base plus FFmpeg (ffprobe ships with the ffmpeg package)
+FROM base AS worker
+
+RUN apt update && apt install -y --no-install-recommends ffmpeg \
+  && rm -rf /var/lib/apt/lists/*
+
 USER node
 
-CMD [ "tail", "-f", "/dev/null" ] 
+CMD [ "tail", "-f", "/dev/null" ]
+
+# API (default target: last stage)
+FROM base AS api
+
+USER node
+
+CMD [ "tail", "-f", "/dev/null" ]

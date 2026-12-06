@@ -20,9 +20,9 @@ sources_mtime:
 
 Fetched via Context7 on 2026-12-06. Backend only (`nestjs-project/`).
 
-## @aws-sdk/client-s3 + @aws-sdk/s3-request-presigner (TD-02, TD-01, TD-07)
+### @aws-sdk/client-s3
 
-Client with custom endpoint (S3-compatible server) needs `forcePathStyle: true` and a `region`:
+Used by TD-02, TD-01, TD-07. Client with custom endpoint (S3-compatible server) needs `forcePathStyle: true` and a `region`:
 
 ```typescript
 const client = new S3Client({
@@ -32,6 +32,8 @@ const client = new S3Client({
   credentials: { accessKeyId, secretAccessKey },
 });
 ```
+
+### @aws-sdk/s3-request-presigner
 
 Presigning any operation (UploadPart, GetObject, ...) with client + command; `expiresIn` is optional and defaults to 900 s:
 
@@ -48,7 +50,9 @@ Checksum behaviour (contract gotcha for TD-02): the SDK defaults `requestChecksu
 new S3Client({ /* ... */, requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED' });
 ```
 
-## pg-boss (TD-03)
+### pg-boss
+
+Used by TD-03.
 
 - Job options (`send`): `retryLimit`, `retryDelay`, `retryBackoff`, `retryDelayMax`, `startAfter`, `singletonKey`, `singletonSeconds`, `expireInSeconds`, `deleteAfterSeconds`, `deadLetter`, `priority`, `heartbeatSeconds`.
 - Custom DB adapter: pass `{ db }` to `send()` (or the constructor) with the interface below; this is how a TypeORM `QueryRunner` can be adapted so enqueue joins an existing transaction:

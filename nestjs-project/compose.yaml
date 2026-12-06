@@ -3,6 +3,7 @@ services:
     build: 
       context: .
       dockerfile: Dockerfile.dev
+      target: api
     ports:
       - 3000:3000
     volumes:
@@ -11,6 +12,26 @@ services:
       db:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      storage:
+        condition: service_started
+
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: worker
+    volumes:
+      - .:/home/node/app
+    environment:
+      - DB_HOST=db
+      - STORAGE_ENDPOINT=http://storage:9000
+      # The worker reads presigned URLs from inside the Compose network
+      - STORAGE_PUBLIC_ENDPOINT=http://storage:9000
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
         condition: service_started
 
   db:
@@ -32,5 +53,21 @@ services:
     ports:
       - "1025:1025"
       - "8025:8025"
+
+  storage:
+    # Chainguard MinIO pinned by digest (only the `latest` tag is published)
+    image: cgr.dev/chainguard/minio@sha256:3afa53f93cbc0f3301d3d0fb455a66462b0195f0010d587c2f589dcec0a6627e
+    command: ["server", "/data", "--console-address", ":9001"]
+    # The image runs as non-root; /data is a bind mount, so run as root in dev
+    user: "0"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=${STORAGE_ACCESS_KEY}
+      - MINIO_ROOT_PASSWORD=${STORAGE_SECRET_KEY}
+      - MINIO_API_CORS_ALLOW_ORIGIN=${STORAGE_CORS_ALLOW_ORIGIN:-http://localhost:3001}
+    volumes:
+      - ./minio:/data
 
 

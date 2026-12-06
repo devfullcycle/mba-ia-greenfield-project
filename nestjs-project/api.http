@@ -118,3 +118,57 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS (requer login — veja a seção LOGIN E TOKENS)
+# ─────────────────────────────────────────────
+
+# Public id do vídeo, capturado automaticamente do response de criação
+@videoPublicId = {{createVideo.response.body.$.public_id}}
+
+### 10. Criar rascunho de vídeo e iniciar o multipart upload
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "filename": "aula.mp4",
+  "content_type": "video/mp4",
+  "size_bytes": 1073741824
+}
+
+
+### 11. Assinar a operação upload_part (PUT direto no storage com a URL retornada)
+# Outras operações: list_parts, complete, abort
+POST {{baseUrl}}/videos/{{videoPublicId}}/upload/signatures
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "operation": "upload_part",
+  "part_number": 1
+}
+
+
+### 12. Concluir o upload e enfileirar o processamento
+# Só funciona depois de o multipart upload ter sido finalizado no storage
+POST {{baseUrl}}/videos/{{videoPublicId}}/upload/completion
+Authorization: Bearer {{accessToken}}
+
+
+### 13. Consultar estado e metadados do vídeo
+GET {{baseUrl}}/videos/{{videoPublicId}}
+Authorization: Bearer {{accessToken}}
+
+
+### 14. URL de reprodução (streaming com Range) — vídeo precisa estar ready
+GET {{baseUrl}}/videos/{{videoPublicId}}/playback
+Authorization: Bearer {{accessToken}}
+
+
+### 15. URL de download do arquivo original — vídeo precisa estar ready
+GET {{baseUrl}}/videos/{{videoPublicId}}/download
+Authorization: Bearer {{accessToken}}

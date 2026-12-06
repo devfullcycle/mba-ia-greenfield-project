@@ -4,9 +4,9 @@ name: phase-03-upload-processing-videos
 status: clean
 issue_count: 0
 sources_mtime:
-  docs/phases/phase-03-upload-processing-videos/context.md: "2026-12-06T16:25:43.613372500-03:00"
+  docs/phases/phase-03-upload-processing-videos/context.md: "2026-12-06T16:33:48.030964600-03:00"
   docs/decisions/technical-decisions-phase-03-upload-processing-videos.md: "2026-12-06T16:25:23.029471400-03:00"
-  docs/phases/phase-03-upload-processing-videos/library-refs.md: "2026-12-06T16:25:39.957982300-03:00"
+  docs/phases/phase-03-upload-processing-videos/library-refs.md: "2026-12-06T16:33:41.976221200-03:00"
 issues:
   - id: AMB-1
     status: resolved
