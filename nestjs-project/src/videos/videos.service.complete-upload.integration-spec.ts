@@ -25,6 +25,7 @@ import {
 import { User } from '../users/entities/user.entity';
 import { Video } from './entities/video.entity';
 import { VideosService } from './videos.service';
+import { TEST_QUEUE_SCHEMA } from '../test/queue-schema';
 
 const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken, Video];
 const SIZE = 1024;
@@ -72,9 +73,10 @@ describe('VideosService.completeUpload (integration)', () => {
 
   beforeEach(async () => {
     await cleanAllTables(dataSource);
-    await dataSource.query(`DELETE FROM pgboss.job WHERE name = $1`, [
-      VIDEO_PROCESS_QUEUE,
-    ]);
+    await dataSource.query(
+      `DELETE FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = $1`,
+      [VIDEO_PROCESS_QUEUE],
+    );
     jest.restoreAllMocks();
   });
 
@@ -99,7 +101,7 @@ describe('VideosService.completeUpload (integration)', () => {
 
   const jobsFor = (videoId: string) =>
     dataSource.query<{ data: { videoId: string } }[]>(
-      `SELECT data FROM pgboss.job WHERE name = $1 AND data->>'videoId' = $2`,
+      `SELECT data FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = $1 AND data->>'videoId' = $2`,
       [VIDEO_PROCESS_QUEUE, videoId],
     );
 

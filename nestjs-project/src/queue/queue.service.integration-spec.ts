@@ -7,6 +7,7 @@ import { createTestDataSource } from '../test/create-test-data-source';
 import { VIDEO_PROCESS_QUEUE } from './queue.constants';
 import { QueueModule } from './queue.module';
 import { QueueService } from './queue.service';
+import { TEST_QUEUE_SCHEMA } from '../test/queue-schema';
 
 describe('QueueService (integration)', () => {
   let moduleRef: Awaited<ReturnType<typeof compile>>;
@@ -31,7 +32,7 @@ describe('QueueService (integration)', () => {
     videoId: string,
   ): Promise<{ data: unknown; state: string }[]> =>
     dataSource.query(
-      `SELECT id, data, state FROM pgboss.job WHERE name = $1 AND data->>'videoId' = $2`,
+      `SELECT id, data, state FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = $1 AND data->>'videoId' = $2`,
       [VIDEO_PROCESS_QUEUE, videoId],
     );
 
@@ -48,9 +49,10 @@ describe('QueueService (integration)', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query(`DELETE FROM pgboss.job WHERE name = $1`, [
-      VIDEO_PROCESS_QUEUE,
-    ]);
+    await dataSource.query(
+      `DELETE FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = $1`,
+      [VIDEO_PROCESS_QUEUE],
+    );
   });
 
   it('stores one job in state created with payload { videoId }', async () => {

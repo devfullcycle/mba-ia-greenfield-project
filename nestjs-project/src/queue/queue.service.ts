@@ -33,6 +33,7 @@ export class QueueService implements OnModuleInit, OnApplicationShutdown {
       user: dbConfig.username,
       password: dbConfig.password,
       database: dbConfig.name,
+      schema: config.schema,
       // Producer only: the worker process owns supervision and maintenance.
       supervise: false,
       schedule: false,

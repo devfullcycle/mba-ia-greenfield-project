@@ -15,6 +15,7 @@ import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { WorkerModule } from './worker.module';
 import { describeWithFfmpeg } from '../test/describe-with-ffmpeg';
+import { TEST_QUEUE_SCHEMA } from '../test/queue-schema';
 
 /** Requires ffmpeg/ffprobe: run inside the `video-worker` container. */
 describeWithFfmpeg('WorkerQueueService (integration)', () => {
@@ -80,9 +81,10 @@ describeWithFfmpeg('WorkerQueueService (integration)', () => {
 
   beforeEach(async () => {
     await cleanAllTables(dataSource);
-    await dataSource.query(`DELETE FROM pgboss.job WHERE name = $1`, [
-      VIDEO_PROCESS_QUEUE,
-    ]);
+    await dataSource.query(
+      `DELETE FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = $1`,
+      [VIDEO_PROCESS_QUEUE],
+    );
   });
 
   async function createVideoWithSource(body: Buffer): Promise<string> {
@@ -164,7 +166,7 @@ describeWithFfmpeg('WorkerQueueService (integration)', () => {
     const jobs = await dataSource.query<
       { state: string; retry_count: number }[]
     >(
-      `SELECT state, retry_count FROM pgboss.job WHERE name = $1 AND data->>'videoId' = $2`,
+      `SELECT state, retry_count FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = $1 AND data->>'videoId' = $2`,
       [VIDEO_PROCESS_QUEUE, id],
     );
     expect(jobs).toHaveLength(1);

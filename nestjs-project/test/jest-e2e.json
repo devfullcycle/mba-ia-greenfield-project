@@ -18,7 +18,7 @@
       }
     ]
   },
-  "setupFiles": ["dotenv/config"],
+  "setupFiles": ["dotenv/config", "<rootDir>/../src/test/set-queue-schema.ts"],
   "transformIgnorePatterns": [
     "/node_modules/(?!(pg-boss|serialize-error|non-error)/)"
   ]

@@ -36,6 +36,7 @@ export class WorkerQueueService
       user: dbConfig.username,
       password: dbConfig.password,
       database: dbConfig.name,
+      schema: config.schema,
     });
     this.boss.on('error', () => undefined);
   }

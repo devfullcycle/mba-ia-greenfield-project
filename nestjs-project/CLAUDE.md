@@ -114,6 +114,8 @@ docker compose exec video-worker npm test -- media-tools.service.integration wor
 docker compose exec video-worker npm run test:e2e -- videos-full-flow
 ```
 
+Tests use their own queue schema (`pgboss_test`, set by `src/test/set-queue-schema.ts` through `QUEUE_SCHEMA`), so the running `video-worker`, which reads `pgboss`, never takes their jobs. Specs that query job rows use `TEST_QUEUE_SCHEMA`.
+
 Parallel execution causes FK violations, deadlocks, and cross-suite contamination because suites truncate or seed shared tables concurrently.
 
 During active development, run only the tests related to the file being changed (`npm test -- path/to/file.spec.ts`). Before declaring a task done, run the full suite — see the global `CLAUDE.md` → "Definition of Done (Technical)".

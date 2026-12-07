@@ -14,6 +14,7 @@ import { ValidationExceptionFilter } from '../src/common/filters/validation-exce
 import { cleanAllTables } from '../src/test/create-test-data-source';
 import { Video } from '../src/videos/entities/video.entity';
 import { WorkerModule } from '../src/worker/worker.module';
+import { TEST_QUEUE_SCHEMA } from '../src/test/queue-schema';
 
 /**
  * Whole video journey through the real HTTP API, MinIO, pg-boss and the worker
@@ -94,7 +95,7 @@ describeFlow('Video full flow (e2e)', () => {
     await cleanAllTables(dataSource);
     throttlerStorage.storage.clear();
     await dataSource.query(
-      `DELETE FROM pgboss.job WHERE name = 'video.process'`,
+      `DELETE FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = 'video.process'`,
     );
   });
 

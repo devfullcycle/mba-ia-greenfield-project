@@ -10,6 +10,7 @@ import { DomainExceptionFilter } from '../src/common/filters/domain-exception.fi
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { cleanAllTables } from '../src/test/create-test-data-source';
 import { bodyOf } from '../src/test/response-body';
+import { TEST_QUEUE_SCHEMA } from '../src/test/queue-schema';
 
 // Video flows hit storage and the queue; allow more time than the default 5s.
 jest.setTimeout(60000);
@@ -67,7 +68,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
     await cleanAllTables(dataSource);
     throttlerStorage.storage.clear();
     await dataSource.query(
-      `DELETE FROM pgboss.job WHERE name = 'video.process'`,
+      `DELETE FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = 'video.process'`,
     );
     accessToken = await registerConfirmAndLogin('uploader@example.com');
     otherToken = await registerConfirmAndLogin('other@example.com');
@@ -135,7 +136,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
 
   const jobs = (): Promise<{ data: { videoId: string } }[]> =>
     dataSource.query(
-      `SELECT data FROM pgboss.job WHERE name = 'video.process'`,
+      `SELECT data FROM ${TEST_QUEUE_SCHEMA}.job WHERE name = 'video.process'`,
     );
 
   const videoRow = async (): Promise<{

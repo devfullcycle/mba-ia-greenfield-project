@@ -106,7 +106,8 @@
     "testEnvironment": "node",
     "maxWorkers": 1,
     "setupFiles": [
-      "dotenv/config"
+      "dotenv/config",
+      "<rootDir>/test/set-queue-schema.ts"
     ],
     "transformIgnorePatterns": [
       "/node_modules/(?!(pg-boss|serialize-error|non-error)/)"
