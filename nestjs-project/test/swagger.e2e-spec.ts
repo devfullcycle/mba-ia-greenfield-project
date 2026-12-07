@@ -38,6 +38,9 @@ async function createApp(withSwagger: boolean): Promise<INestApplication<App>> {
   return app;
 }
 
+// Booting AppModule on a cold ts-jest cache takes longer than the default 5s.
+jest.setTimeout(60000);
+
 describe('Swagger endpoints (e2e)', () => {
   describe('when SWAGGER_ENABLED=true', () => {
     let app: INestApplication<App>;

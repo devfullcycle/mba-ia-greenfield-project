@@ -4,6 +4,9 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 
+// Booting AppModule on a cold ts-jest cache takes longer than the default 5s.
+jest.setTimeout(60000);
+
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
 

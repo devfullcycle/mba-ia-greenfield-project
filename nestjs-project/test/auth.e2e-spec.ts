@@ -14,6 +14,9 @@ import { ValidationExceptionFilter } from '../src/common/filters/validation-exce
 import { cleanAllTables } from '../src/test/create-test-data-source';
 import { bodyOf } from '../src/test/response-body';
 
+// Booting AppModule on a cold ts-jest cache takes longer than the default 5s.
+jest.setTimeout(60000);
+
 describe('Auth (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
