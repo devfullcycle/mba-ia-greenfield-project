@@ -105,6 +105,7 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "maxWorkers": 1,
+    "testTimeout": 60000,
     "setupFiles": [
       "dotenv/config",
       "<rootDir>/test/set-queue-schema.ts"

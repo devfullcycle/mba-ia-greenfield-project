@@ -149,6 +149,7 @@ These settings are required in `package.json` (jest config) and `test/jest-e2e.j
 - `setupFiles: ["dotenv/config"]` — without this, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS.
 - `testRegex: '.*\\.(spec|integration-spec)\\.ts$'` — covers both unit (`*.spec.ts`) and integration (`*.integration-spec.ts`) suffixes.
 - `maxWorkers: 1` — suites share the database and must not run in parallel.
+- `testTimeout: 60000` — booting Nest modules on a cold ts-jest cache can exceed the 5s default on a fresh clone.
 - `transformIgnorePatterns` — lets `ts-jest` transform `pg-boss` and its ESM-only dependencies.
 
 Do not add new test-file suffixes; if a new test type is needed, update the regex deliberately.
