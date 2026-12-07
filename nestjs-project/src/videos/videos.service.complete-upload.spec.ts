@@ -4,6 +4,7 @@ import {
   VideoNotFoundException,
 } from '../common/exceptions/domain.exception';
 import { VideosService } from './videos.service';
+import { fake } from '../test/fake';
 
 function setup(
   options: {
@@ -31,12 +32,12 @@ function setup(
   };
   const queue = { enqueueVideoProcessing: jest.fn().mockResolvedValue('job') };
   const service = new VideosService(
-    videoRepository as any,
-    {} as any,
-    storage as any,
-    {} as any,
-    queue as any,
-    dataSource as any,
+    fake(videoRepository),
+    fake(),
+    fake(storage),
+    fake(),
+    fake(queue),
+    fake(dataSource),
   );
   return { service, storage, manager, dataSource, queue };
 }

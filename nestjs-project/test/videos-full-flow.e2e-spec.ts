@@ -34,10 +34,10 @@ if (!hasFfmpeg) {
     'videos-full-flow.e2e-spec skipped: ffmpeg/ffprobe not found in this container (run it in video-worker)',
   );
 }
-const describeFlow = hasFfmpeg ? describe : describe.skip;
-
 // Full flow runs ffmpeg and the worker; allow more time than the default 5s.
 jest.setTimeout(60000);
+
+const describeFlow = hasFfmpeg ? describe : describe.skip;
 
 describeFlow('Video full flow (e2e)', () => {
   let app: INestApplication<App>;

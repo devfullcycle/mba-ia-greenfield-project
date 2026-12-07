@@ -3,6 +3,7 @@ import {
   VideoNotReadyException,
 } from '../common/exceptions/domain.exception';
 import { VideosService } from './videos.service';
+import { fake } from '../test/fake';
 
 const PLAYBACK_TTL_SECONDS = 900;
 
@@ -20,12 +21,12 @@ function setup(video: Record<string, unknown> | null = {}) {
   const storage = { presignGet: jest.fn().mockResolvedValue('http://signed') };
   const config = { playbackUrlExpirationSeconds: PLAYBACK_TTL_SECONDS };
   const service = new VideosService(
-    videoRepository as any,
-    {} as any,
-    storage as any,
-    config as any,
-    {} as any,
-    {} as any,
+    fake(videoRepository),
+    fake(),
+    fake(storage),
+    fake(config),
+    fake(),
+    fake(),
   );
   return { service, storage };
 }

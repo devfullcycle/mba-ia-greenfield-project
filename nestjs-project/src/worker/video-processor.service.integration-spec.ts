@@ -11,6 +11,7 @@ import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { UnsupportedMediaError } from './media/media-tools.errors';
 import { VideoProcessorService } from './video-processor.service';
+import { fake } from '../test/fake';
 
 const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken, Video];
 
@@ -32,8 +33,8 @@ describe('VideoProcessorService (integration)', () => {
     await dataSource.initialize();
     service = new VideoProcessorService(
       dataSource.getRepository(Video),
-      storage as any,
-      media as any,
+      fake(storage),
+      fake(media),
     );
   });
 

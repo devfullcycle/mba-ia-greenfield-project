@@ -5,20 +5,21 @@ import {
   VideoTooLargeException,
 } from '../common/exceptions/domain.exception';
 import { VideosService } from './videos.service';
+import { fake } from '../test/fake';
 
 const MAX = 10737418240;
 const PART = 67108864;
 
 function uniqueError(): QueryFailedError {
-  const err = new QueryFailedError('INSERT', [], new Error()) as any;
-  err.code = '23505';
-  return err;
+  return Object.assign(new QueryFailedError('INSERT', [], new Error()), {
+    code: '23505',
+  });
 }
 
 function setup() {
   const videoRepository = {
-    create: jest.fn((v) => ({ ...v })),
-    save: jest.fn((v) =>
+    create: jest.fn((v: object) => ({ ...v })),
+    save: jest.fn((v: object) =>
       Promise.resolve({
         id: 'video-id',
         processing_status: 'pending_upload',
@@ -37,12 +38,12 @@ function setup() {
     createMultipartUpload: jest.fn().mockResolvedValue('upload-1'),
   };
   const service = new VideosService(
-    videoRepository as any,
-    channelRepository as any,
-    storage as any,
-    { maxVideoSizeBytes: MAX, partSizeBytes: PART } as any,
-    {} as any,
-    {} as any,
+    fake(videoRepository),
+    fake(channelRepository),
+    fake(storage),
+    fake({ maxVideoSizeBytes: MAX, partSizeBytes: PART }),
+    fake(),
+    fake(),
   );
   return { service, videoRepository, channelRepository, storage };
 }
@@ -60,7 +61,7 @@ describe('VideosService.createDraft', () => {
     const result = await service.createDraft('user-id', dto);
 
     expect(result).toEqual({
-      public_id: expect.stringMatching(/^[0-9A-Za-z]{11}$/),
+      public_id: expect.stringMatching(/^[0-9A-Za-z]{11}$/) as string,
       processing_status: 'pending_upload',
       publication_status: 'draft',
       part_size_bytes: PART,

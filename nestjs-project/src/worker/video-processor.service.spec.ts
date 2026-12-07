@@ -3,6 +3,7 @@ import {
   UnsupportedMediaError,
 } from './media/media-tools.errors';
 import { VideoProcessorService } from './video-processor.service';
+import { fake } from '../test/fake';
 
 const metadata = {
   durationSeconds: 20,
@@ -19,7 +20,9 @@ function setup(status = 'uploaded') {
     findOneBy: jest
       .fn()
       .mockResolvedValue({ id: 'vid', processing_status: status }),
-    update: jest.fn().mockResolvedValue(undefined),
+    update: jest
+      .fn<Promise<void>, [unknown, Record<string, unknown>]>()
+      .mockResolvedValue(undefined),
   };
   const storage = {
     presignGet: jest.fn().mockResolvedValue('http://storage/source'),
@@ -31,15 +34,16 @@ function setup(status = 'uploaded') {
     withLocalCopy: jest.fn(),
   };
   const service = new VideoProcessorService(
-    videoRepository as any,
-    storage as any,
-    media as any,
+    fake(videoRepository),
+    fake(storage),
+    fake(media),
   );
   return { service, videoRepository, storage, media };
 }
 
-const lastUpdate = (repo: { update: jest.Mock }) =>
-  repo.update.mock.calls.at(-1)[1];
+const lastUpdate = (repo: {
+  update: jest.Mock<Promise<void>, [unknown, Record<string, unknown>]>;
+}) => repo.update.mock.calls.at(-1)![1];
 
 describe('VideoProcessorService.process', () => {
   it('skips a video that is already ready', async () => {
@@ -98,7 +102,7 @@ describe('VideoProcessorService.process', () => {
 
     expect(lastUpdate(videoRepository)).toEqual({
       processing_status: 'failed',
-      failure_reason: expect.stringContaining('avi'),
+      failure_reason: expect.stringContaining('avi') as string,
     });
     expect(storage.putObject).not.toHaveBeenCalled();
   });
@@ -135,8 +139,8 @@ describe('VideoProcessorService.process', () => {
     media.probe.mockRejectedValueOnce(
       new MediaToolError('ffprobe', 1, 'http 403'),
     );
-    media.withLocalCopy.mockImplementation((_url, fn) =>
-      fn('/tmp/video/source'),
+    media.withLocalCopy.mockImplementation(
+      (_url: string, fn: (path: string) => unknown) => fn('/tmp/video/source'),
     );
 
     await service.process('vid', { isLastAttempt: false });

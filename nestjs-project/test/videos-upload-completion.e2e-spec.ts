@@ -9,6 +9,7 @@ import { AuthService } from '../src/auth/auth.service';
 import { DomainExceptionFilter } from '../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { bodyOf } from '../src/test/response-body';
 
 // Video flows hit storage and the queue; allow more time than the default 5s.
 jest.setTimeout(60000);
@@ -75,7 +76,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .send(validBody)
       .expect(201);
-    publicId = draft.body.public_id as string;
+    publicId = bodyOf(draft).public_id;
   });
 
   async function registerConfirmAndLogin(
@@ -83,11 +84,12 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
     password = 'password123',
   ): Promise<string> {
     let token = '';
-    const mailService = (app.get(AuthService) as any).mailService;
+    const mailService = app.get(AuthService)['mailService'];
     jest
       .spyOn(mailService, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) => {
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
         token = t;
+        return Promise.resolve();
       });
     await request(app.getHttpServer())
       .post('/auth/register')
@@ -98,7 +100,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password });
-    return res.body.access_token as string;
+    return bodyOf(res).access_token;
   }
 
   const sign = async (body: object, token: string = accessToken) =>
@@ -116,7 +118,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
   /** Uploads a single part of `size` bytes and completes the multipart in the storage. */
   async function uploadObject(size: number): Promise<void> {
     const part = await sign({ operation: 'upload_part', part_number: 1 });
-    const put = await fetch(part.body.url as string, {
+    const put = await fetch(bodyOf(part).url, {
       method: 'PUT',
       body: new Uint8Array(size),
     });
@@ -124,7 +126,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
     const etag = put.headers.get('etag') as string;
 
     const done = await sign({ operation: 'complete' });
-    const res = await fetch(done.body.url as string, {
+    const res = await fetch(bodyOf(done).url, {
       method: 'POST',
       body: `<CompleteMultipartUpload><Part><PartNumber>1</PartNumber><ETag>${etag}</ETag></Part></CompleteMultipartUpload>`,
     });
@@ -141,7 +143,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
     processing_status: string;
   }> =>
     (
-      await dataSource.query(
+      await dataSource.query<{ id: string; processing_status: string }[]>(
         `SELECT id, processing_status FROM videos WHERE public_id = $1`,
         [publicId],
       )
@@ -153,7 +155,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
 
       const res = await complete().expect(202);
 
-      expect(res.body.processing_status).toBe('uploaded');
+      expect(bodyOf(res).processing_status).toBe('uploaded');
       const video = await videoRow();
       const queued = await jobs();
       expect(queued).toHaveLength(1);
@@ -163,7 +165,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
     it('rejects-completion-without-object', async () => {
       const res = await complete().expect(409);
 
-      expect(res.body.error).toBe('UPLOAD_NOT_COMPLETE');
+      expect(bodyOf(res).error).toBe('UPLOAD_NOT_COMPLETE');
       expect((await videoRow()).processing_status).toBe('pending_upload');
       expect(await jobs()).toHaveLength(0);
     });
@@ -173,7 +175,7 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
 
       const res = await complete().expect(409);
 
-      expect(res.body.error).toBe('UPLOAD_NOT_COMPLETE');
+      expect(bodyOf(res).error).toBe('UPLOAD_NOT_COMPLETE');
     });
   });
 
@@ -184,14 +186,14 @@ describe('POST /videos/:publicId/upload/completion (e2e)', () => {
 
       const res = await complete().expect(409);
 
-      expect(res.body.error).toBe('INVALID_UPLOAD_STATE');
+      expect(bodyOf(res).error).toBe('INVALID_UPLOAD_STATE');
       expect(await jobs()).toHaveLength(1);
     });
 
     it('hides-video-of-another-user', async () => {
       const res = await complete(otherToken).expect(404);
 
-      expect(res.body.error).toBe('VIDEO_NOT_FOUND');
+      expect(bodyOf(res).error).toBe('VIDEO_NOT_FOUND');
     });
   });
 });

@@ -9,6 +9,7 @@ import { AuthService } from '../src/auth/auth.service';
 import { DomainExceptionFilter } from '../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { bodyOf } from '../src/test/response-body';
 
 // Video flows hit storage and the queue; allow more time than the default 5s.
 jest.setTimeout(60000);
@@ -63,7 +64,7 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .send(validBody)
       .expect(201);
-    publicId = draft.body.public_id as string;
+    publicId = bodyOf(draft).public_id;
   });
 
   async function registerConfirmAndLogin(
@@ -71,11 +72,12 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
     password = 'password123',
   ): Promise<string> {
     let token = '';
-    const mailService = (app.get(AuthService) as any).mailService;
+    const mailService = app.get(AuthService)['mailService'];
     jest
       .spyOn(mailService, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) => {
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
         token = t;
+        return Promise.resolve();
       });
     await request(app.getHttpServer())
       .post('/auth/register')
@@ -86,7 +88,7 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password });
-    return res.body.access_token as string;
+    return bodyOf(res).access_token;
   }
 
   const sign = (body: object, token: string = accessToken) =>
@@ -102,9 +104,9 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
         part_number: 1,
       }).expect(201);
 
-      expect(res.body.url).toEqual(expect.any(String));
-      expect(res.body.method).toBe('PUT');
-      expect(new Date(res.body.expires_at as string).getTime()).toBeGreaterThan(
+      expect(bodyOf(res).url).toEqual(expect.any(String));
+      expect(bodyOf(res).method).toBe('PUT');
+      expect(new Date(bodyOf(res).expires_at).getTime()).toBeGreaterThan(
         Date.now(),
       );
     });
@@ -124,7 +126,7 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
         404,
       );
 
-      expect(res.body.error).toBe('VIDEO_NOT_FOUND');
+      expect(bodyOf(res).error).toBe('VIDEO_NOT_FOUND');
     });
 
     it('rejects-signature-after-upload-started-processing', async () => {
@@ -135,7 +137,7 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
 
       const res = await sign({ operation: 'list_parts' }).expect(409);
 
-      expect(res.body.error).toBe('INVALID_UPLOAD_STATE');
+      expect(bodyOf(res).error).toBe('INVALID_UPLOAD_STATE');
     });
   });
 });

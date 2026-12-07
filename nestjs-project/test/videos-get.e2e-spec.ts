@@ -10,6 +10,7 @@ import { DomainExceptionFilter } from '../src/common/filters/domain-exception.fi
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { StorageService } from '../src/storage/storage.service';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { bodyOf } from '../src/test/response-body';
 
 // Video flows hit storage and the queue; allow more time than the default 5s.
 jest.setTimeout(60000);
@@ -72,7 +73,7 @@ describe('GET /videos/:publicId (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .send(validBody)
       .expect(201);
-    publicId = draft.body.public_id as string;
+    publicId = bodyOf(draft).public_id;
   });
 
   async function registerConfirmAndLogin(
@@ -80,11 +81,12 @@ describe('GET /videos/:publicId (e2e)', () => {
     password = 'password123',
   ): Promise<string> {
     let token = '';
-    const mailService = (app.get(AuthService) as any).mailService;
+    const mailService = app.get(AuthService)['mailService'];
     jest
       .spyOn(mailService, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) => {
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
         token = t;
+        return Promise.resolve();
       });
     await request(app.getHttpServer())
       .post('/auth/register')
@@ -95,7 +97,7 @@ describe('GET /videos/:publicId (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password });
-    return res.body.access_token as string;
+    return bodyOf(res).access_token;
   }
 
   const get = (token: string | null = accessToken) => {
@@ -108,14 +110,14 @@ describe('GET /videos/:publicId (e2e)', () => {
     it('returns-draft-without-thumbnail', async () => {
       const res = await get().expect(200);
 
-      expect(res.body.processing_status).toBe('pending_upload');
-      expect(res.body.publication_status).toBe('draft');
-      expect(typeof res.body.size_bytes).toBe('number');
-      expect(res.body.thumbnail_url).toBeNull();
+      expect(bodyOf(res).processing_status).toBe('pending_upload');
+      expect(bodyOf(res).publication_status).toBe('draft');
+      expect(typeof bodyOf(res).size_bytes).toBe('number');
+      expect(bodyOf(res).thumbnail_url).toBeNull();
     });
 
     it('returns-metadata-and-thumbnail-after-processing', async () => {
-      const [{ id }] = await dataSource.query(
+      const [{ id }] = await dataSource.query<{ id: string }[]>(
         `SELECT id FROM videos WHERE public_id = $1`,
         [publicId],
       );
@@ -129,8 +131,8 @@ describe('GET /videos/:publicId (e2e)', () => {
 
       const res = await get().expect(200);
 
-      expect(res.body.duration_seconds).toBeCloseTo(3.021, 3);
-      const thumb = await fetch(res.body.thumbnail_url as string);
+      expect(bodyOf(res).duration_seconds).toBeCloseTo(3.021, 3);
+      const thumb = await fetch(bodyOf(res).thumbnail_url as string);
       expect(thumb.status).toBe(200);
       expect(Buffer.from(await thumb.arrayBuffer())).toEqual(jpeg);
     });
@@ -140,7 +142,7 @@ describe('GET /videos/:publicId (e2e)', () => {
     it('hides-video-of-another-user', async () => {
       const res = await get(otherToken).expect(404);
 
-      expect(res.body.error).toBe('VIDEO_NOT_FOUND');
+      expect(bodyOf(res).error).toBe('VIDEO_NOT_FOUND');
     });
 
     it('rejects-anonymous-request', async () => {

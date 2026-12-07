@@ -1,5 +1,6 @@
 import { VideoNotFoundException } from '../common/exceptions/domain.exception';
 import { VideosService } from './videos.service';
+import { fake } from '../test/fake';
 
 function setup(video: Record<string, unknown> | null = {}) {
   const videoRepository = {
@@ -27,12 +28,12 @@ function setup(video: Record<string, unknown> | null = {}) {
   };
   const storage = { presignGet: jest.fn().mockResolvedValue('http://signed') };
   const service = new VideosService(
-    videoRepository as any,
-    {} as any,
-    storage as any,
-    {} as any,
-    {} as any,
-    {} as any,
+    fake(videoRepository),
+    fake(),
+    fake(storage),
+    fake(),
+    fake(),
+    fake(),
   );
   return { service, storage };
 }

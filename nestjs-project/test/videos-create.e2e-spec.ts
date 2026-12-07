@@ -9,6 +9,7 @@ import { AuthService } from '../src/auth/auth.service';
 import { DomainExceptionFilter } from '../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { bodyOf } from '../src/test/response-body';
 
 // Video flows hit storage and the queue; allow more time than the default 5s.
 jest.setTimeout(60000);
@@ -62,11 +63,12 @@ describe('POST /videos (e2e)', () => {
     password = 'password123',
   ): Promise<string> {
     let token = '';
-    const mailService = (app.get(AuthService) as any).mailService;
+    const mailService = app.get(AuthService)['mailService'];
     jest
       .spyOn(mailService, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) => {
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
         token = t;
+        return Promise.resolve();
       });
     await request(app.getHttpServer())
       .post('/auth/register')
@@ -77,7 +79,7 @@ describe('POST /videos (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password });
-    return res.body.access_token as string;
+    return bodyOf(res).access_token;
   }
 
   const post = (body: object, token: string | null = accessToken) => {
@@ -90,14 +92,16 @@ describe('POST /videos (e2e)', () => {
     it('creates-draft-with-part-plan', async () => {
       const res = await post(validBody).expect(201);
 
-      expect(res.body.public_id).toHaveLength(11);
-      expect(res.body.processing_status).toBe('pending_upload');
-      expect(res.body.publication_status).toBe('draft');
-      expect(res.body.part_size_bytes).toBe(67108864);
-      expect(res.body.total_parts).toBe(16);
-      const rows = await dataSource.query(
+      expect(bodyOf(res).public_id).toHaveLength(11);
+      expect(bodyOf(res).processing_status).toBe('pending_upload');
+      expect(bodyOf(res).publication_status).toBe('draft');
+      expect(bodyOf(res).part_size_bytes).toBe(67108864);
+      expect(bodyOf(res).total_parts).toBe(16);
+      const rows = await dataSource.query<
+        { upload_id: string; channel_id: string }[]
+      >(
         `SELECT v.upload_id, v.channel_id, c.user_id FROM videos v JOIN channels c ON c.id = v.channel_id WHERE v.public_id = $1`,
-        [res.body.public_id],
+        [bodyOf(res).public_id],
       );
       expect(rows).toHaveLength(1);
       expect(rows[0].upload_id).toEqual(expect.any(String));
@@ -109,7 +113,7 @@ describe('POST /videos (e2e)', () => {
         413,
       );
 
-      expect(res.body.error).toBe('VIDEO_TOO_LARGE');
+      expect(bodyOf(res).error).toBe('VIDEO_TOO_LARGE');
       expect(await dataSource.query('SELECT 1 FROM videos')).toHaveLength(0);
     });
 
@@ -119,7 +123,7 @@ describe('POST /videos (e2e)', () => {
         content_type: 'video/avi',
       }).expect(415);
 
-      expect(res.body.error).toBe('UNSUPPORTED_VIDEO_FORMAT');
+      expect(bodyOf(res).error).toBe('UNSUPPORTED_VIDEO_FORMAT');
     });
   });
 
@@ -129,7 +133,10 @@ describe('POST /videos (e2e)', () => {
     });
 
     it('rejects-missing-size-bytes', async () => {
-      const { size_bytes: _omit, ...body } = validBody;
+      const body = {
+        filename: validBody.filename,
+        content_type: validBody.content_type,
+      };
 
       await post(body).expect(400);
     });

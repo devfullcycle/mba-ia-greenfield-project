@@ -16,6 +16,7 @@ import {
 import { User } from '../users/entities/user.entity';
 import { Video } from './entities/video.entity';
 import { VideosService } from './videos.service';
+import { fake } from '../test/fake';
 
 const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken, Video];
 
@@ -40,7 +41,7 @@ describe('VideosService (integration)', () => {
       dataSource.getRepository(Channel),
       moduleRef.get(StorageService),
       storageConfig(),
-      {} as any,
+      fake(),
       dataSource,
     );
     channelsService = new ChannelsService(dataSource);

@@ -11,6 +11,7 @@ import { ValidationExceptionFilter } from '../src/common/filters/validation-exce
 import { sourceKey } from '../src/storage/storage-keys';
 import { StorageService } from '../src/storage/storage.service';
 import { cleanAllTables } from '../src/test/create-test-data-source';
+import { bodyOf } from '../src/test/response-body';
 
 // Video flows hit storage and the queue; allow more time than the default 5s.
 jest.setTimeout(60000);
@@ -72,7 +73,7 @@ describe('GET /videos/:publicId/download (e2e)', () => {
 
     readyPublicId = await createDraft();
     uploadedPublicId = await createDraft();
-    const [{ id }] = await dataSource.query(
+    const [{ id }] = await dataSource.query<{ id: string }[]>(
       `SELECT id FROM videos WHERE public_id = $1`,
       [readyPublicId],
     );
@@ -95,7 +96,7 @@ describe('GET /videos/:publicId/download (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .send(validBody)
       .expect(201);
-    return res.body.public_id as string;
+    return bodyOf(res).public_id;
   }
 
   async function registerConfirmAndLogin(
@@ -103,11 +104,12 @@ describe('GET /videos/:publicId/download (e2e)', () => {
     password = 'password123',
   ): Promise<string> {
     let token = '';
-    const mailService = (app.get(AuthService) as any).mailService;
+    const mailService = app.get(AuthService)['mailService'];
     jest
       .spyOn(mailService, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) => {
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
         token = t;
+        return Promise.resolve();
       });
     await request(app.getHttpServer())
       .post('/auth/register')
@@ -118,7 +120,7 @@ describe('GET /videos/:publicId/download (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password });
-    return res.body.access_token as string;
+    return bodyOf(res).access_token;
   }
 
   const download = (publicId: string, token: string = accessToken) =>
@@ -130,14 +132,14 @@ describe('GET /videos/:publicId/download (e2e)', () => {
     it('returns-presigned-url', async () => {
       const res = await download(readyPublicId).expect(200);
 
-      expect(typeof res.body.url).toBe('string');
-      expect(typeof res.body.expires_at).toBe('string');
+      expect(typeof bodyOf(res).url).toBe('string');
+      expect(typeof bodyOf(res).expires_at).toBe('string');
     });
 
     it('url-forces-attachment-with-original-filename', async () => {
       const res = await download(readyPublicId).expect(200);
 
-      const file = await fetch(res.body.url as string);
+      const file = await fetch(bodyOf(res).url);
 
       expect(file.status).toBe(200);
       const disposition = file.headers.get('content-disposition') ?? '';
@@ -150,13 +152,13 @@ describe('GET /videos/:publicId/download (e2e)', () => {
     it('rejects-video-not-ready', async () => {
       const res = await download(uploadedPublicId).expect(409);
 
-      expect(res.body.error).toBe('VIDEO_NOT_READY');
+      expect(bodyOf(res).error).toBe('VIDEO_NOT_READY');
     });
 
     it('hides-video-of-another-user', async () => {
       const res = await download(readyPublicId, otherToken).expect(404);
 
-      expect(res.body.error).toBe('VIDEO_NOT_FOUND');
+      expect(bodyOf(res).error).toBe('VIDEO_NOT_FOUND');
     });
   });
 });

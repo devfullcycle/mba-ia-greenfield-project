@@ -126,7 +126,9 @@ describe('VideosService.completeUpload (integration)', () => {
   it('rolls back the status and the job when the enqueue fails', async () => {
     const { userId, publicId } = await createDraft();
     await putSource(publicId, SIZE);
-    const original = queue.enqueueVideoProcessing.bind(queue);
+    const original = queue.enqueueVideoProcessing.bind(
+      queue,
+    ) as typeof queue.enqueueVideoProcessing;
     jest
       .spyOn(queue, 'enqueueVideoProcessing')
       .mockImplementationOnce(async (videoId, options) => {

@@ -1,11 +1,14 @@
 import { EventEmitter } from 'node:events';
-import { spawn } from 'node:child_process';
+import { spawn, SpawnOptions } from 'node:child_process';
 import { MediaToolError, UnsupportedMediaError } from './media-tools.errors';
 import { MediaToolsService } from './media-tools.service';
 
 jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
 
-const spawnMock = spawn as unknown as jest.Mock;
+const spawnMock = spawn as unknown as jest.Mock<
+  unknown,
+  [string, string[], SpawnOptions]
+>;
 
 function fakeProcess(options: {
   stdout?: string | Buffer;
@@ -118,7 +121,9 @@ describe('MediaToolsService.probe', () => {
       fakeProcess({ stderr: 'Invalid data found', code: 1 }),
     );
 
-    const error = await service.probe('http://x/video').catch((e) => e);
+    const error = (await service
+      .probe('http://x/video')
+      .catch((e: unknown) => e)) as MediaToolError;
 
     expect(error).toBeInstanceOf(MediaToolError);
     expect(error.stderr).toContain('Invalid data found');
@@ -155,7 +160,7 @@ describe('MediaToolsService.extractFrame', () => {
     const frame = await new MediaToolsService().extractFrame('src', 0.3);
 
     expect(frame[0]).toBe(0xff);
-    expect(spawnMock.mock.calls.at(-1)[1]).toEqual(
+    expect(spawnMock.mock.calls.at(-1)![1]).toEqual(
       expect.arrayContaining(['-ss', '0.3', '-i', 'src']),
     );
   });
