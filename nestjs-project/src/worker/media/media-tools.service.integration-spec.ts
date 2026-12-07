@@ -7,9 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { UnsupportedMediaError } from './media-tools.errors';
 import { MediaToolsService } from './media-tools.service';
+import { describeWithFfmpeg } from '../../test/describe-with-ffmpeg';
 
 /** Requires ffmpeg/ffprobe: run inside the `video-worker` container. */
-describe('MediaToolsService (integration)', () => {
+describeWithFfmpeg('MediaToolsService (integration)', () => {
   const service = new MediaToolsService();
   let dir: string;
   let withAudio: string;

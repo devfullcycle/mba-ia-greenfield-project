@@ -14,9 +14,10 @@ import { cleanAllTables } from '../test/create-test-data-source';
 import { User } from '../users/entities/user.entity';
 import { Video } from '../videos/entities/video.entity';
 import { WorkerModule } from './worker.module';
+import { describeWithFfmpeg } from '../test/describe-with-ffmpeg';
 
 /** Requires ffmpeg/ffprobe: run inside the `video-worker` container. */
-describe('WorkerQueueService (integration)', () => {
+describeWithFfmpeg('WorkerQueueService (integration)', () => {
   const originalPublicEndpoint = process.env.STORAGE_PUBLIC_ENDPOINT;
   let moduleRef: TestingModule;
   let dataSource: DataSource;
