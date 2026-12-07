@@ -31,12 +31,21 @@ describe('Database migrations (integration)', () => {
 
     await dataSource.initialize();
 
-    await Promise.all([
-      ...MANAGED_TABLES.map((table) =>
-        dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`),
-      ),
-      dataSource.query(`DROP TABLE IF EXISTS "migrations" CASCADE`),
-    ]);
+    // Drop sequentially: concurrent DROP ... CASCADE on FK-linked tables
+    // deadlocks in PostgreSQL and leaves the shared schema half-dropped.
+    for (const table of [...MANAGED_TABLES, 'migrations']) {
+      await dataSource.query(`DROP TABLE IF EXISTS "${table}" CASCADE`);
+    }
+    // Enum types outlive their tables; leaving them makes `up` fail with
+    // "type ... already exists" on a database that was already migrated.
+    const enumTypes = await dataSource.query<{ typname: string }[]>(
+      `SELECT t.typname FROM pg_type t
+       JOIN pg_namespace n ON n.oid = t.typnamespace
+       WHERE t.typtype = 'e' AND n.nspname = 'public'`,
+    );
+    for (const { typname } of enumTypes) {
+      await dataSource.query(`DROP TYPE IF EXISTS "public"."${typname}"`);
+    }
   });
 
   afterAll(async () => {
