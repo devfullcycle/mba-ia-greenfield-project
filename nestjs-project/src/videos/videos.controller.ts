@@ -15,6 +15,7 @@ import {
   ApiTags,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
@@ -25,6 +26,7 @@ import { UploadCompletionResponseDto } from './dto/upload-completion.response.dt
 import { VideoResponseDto } from './dto/video.response.dto';
 import { VideoUrlResponseDto } from './dto/video-url.response.dto';
 import { VideoUploadResponseDto } from './dto/video-upload.response.dto';
+import { UPLOAD_SIGNATURE_THROTTLE } from './videos.constants';
 import { VideosService } from './videos.service';
 
 @ApiTags('videos')
@@ -73,6 +75,7 @@ export class VideosController {
   }
 
   @Post(':publicId/upload/signatures')
+  @Throttle(UPLOAD_SIGNATURE_THROTTLE)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Sign a multipart upload operation',

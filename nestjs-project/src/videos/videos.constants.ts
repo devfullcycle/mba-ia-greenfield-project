@@ -27,3 +27,9 @@ export enum UploadOperation {
   COMPLETE = 'complete',
   ABORT = 'abort',
 }
+
+// One signature per part: a 10 GiB upload needs 161 calls, far above the
+// global limit meant for the auth endpoints.
+export const UPLOAD_SIGNATURE_THROTTLE = {
+  default: { limit: 300, ttl: 60_000 },
+} as const;

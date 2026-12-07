@@ -42,6 +42,7 @@ Backend only (`nestjs-project/src/{videos,storage,queue,worker}`). Video bytes n
 - `processing_status`: `pending_upload` → `uploaded` → `processing` → `ready` | `failed`. `publication_status` is only `draft` for now.
 - `public_id` is the 11-char identifier used in URLs; the UUID `id` stays internal.
 - MP4 and WebM only, up to 10 GiB, in 64 MiB parts.
+- The signatures endpoint allows 300 requests per minute (one call per part); other routes keep the global limit of 10.
 - Every video belongs to a channel. All endpoints require auth and only the owner has access (others get 404). Anonymous viewing is planned.
 - Storage keys: `videos/{videoId}/source` and `videos/{videoId}/thumbnail.jpg`.
 

@@ -111,6 +111,12 @@ describe('POST /videos/:publicId/upload/signatures (e2e)', () => {
       );
     });
 
+    it('is-not-blocked-by-the-auth-rate-limit', async () => {
+      for (let call = 0; call < 20; call++) {
+        await sign({ operation: 'upload_part', part_number: 1 }).expect(201);
+      }
+    });
+
     it('rejects-upload-part-without-part-number', async () => {
       await sign({ operation: 'upload_part' }).expect(400);
     });
