@@ -11,6 +11,9 @@ import { ValidationExceptionFilter } from '../src/common/filters/validation-exce
 import { StorageService } from '../src/storage/storage.service';
 import { cleanAllTables } from '../src/test/create-test-data-source';
 
+// Video flows hit storage and the queue; allow more time than the default 5s.
+jest.setTimeout(60000);
+
 describe('GET /videos/:publicId (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;

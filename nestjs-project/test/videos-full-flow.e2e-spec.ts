@@ -36,6 +36,9 @@ if (!hasFfmpeg) {
 }
 const describeFlow = hasFfmpeg ? describe : describe.skip;
 
+// Full flow runs ffmpeg and the worker; allow more time than the default 5s.
+jest.setTimeout(60000);
+
 describeFlow('Video full flow (e2e)', () => {
   let app: INestApplication<App>;
   let workerModule: TestingModule;

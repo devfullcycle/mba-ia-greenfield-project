@@ -10,6 +10,9 @@ import { DomainExceptionFilter } from '../src/common/filters/domain-exception.fi
 import { ValidationExceptionFilter } from '../src/common/filters/validation-exception.filter';
 import { cleanAllTables } from '../src/test/create-test-data-source';
 
+// Video flows hit storage and the queue; allow more time than the default 5s.
+jest.setTimeout(60000);
+
 describe('POST /videos (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
