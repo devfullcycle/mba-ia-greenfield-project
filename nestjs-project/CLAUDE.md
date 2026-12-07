@@ -15,7 +15,7 @@ Then verify each infrastructure service is actually ready to accept connections 
 - **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
 - **Object storage (MinIO):** `curl -f http://localhost:9000/minio/health/live` (from the host) — expect `200`
 
-Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment". The same applies to the video worker process (`npm run start:worker:dev`).
+Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment". The video worker is the exception: it starts with `docker compose up` (see the `command` in `compose.yaml`), waiting for `npm install` on the first run.
 
 ## Development Environment
 
@@ -31,15 +31,16 @@ docker compose exec nestjs-api npm install
 # Run the dev server (watch mode)
 docker compose exec nestjs-api npm run start:dev
 
-# Run the video worker (watch mode)
-docker compose exec video-worker npm run start:worker:dev
+# The video worker already runs; restart it after changing its code
+docker compose restart video-worker
+docker compose logs -f video-worker
 ```
 
 Services:
 - `nestjs-api` — NestJS API, port `3000`
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
 - `storage` — MinIO (S3-compatible), API port `9000`, console port `9001`
-- `video-worker` — Node + FFmpeg, no exposed port
+- `video-worker` — Node + FFmpeg, no exposed port; runs the worker from source on startup
 
 All verification and teardown commands run on the **host machine**:
 
@@ -79,12 +80,14 @@ npm run lint                             # ESLint with auto-fix
 npm run format                           # Prettier formatting
 ```
 
-### Worker commands (prefix with `docker compose exec video-worker`)
+### Worker commands (host)
 
 ```bash
-npm run start:worker                     # Video worker
-npm run start:worker:dev                 # Video worker with hot-reload
+docker compose restart video-worker      # Reload the worker after code changes
+docker compose logs -f video-worker      # Follow the worker output
 ```
+
+Do not also run `npm run start:worker` inside the container: it would add a second consumer.
 
 ### Host-only commands (Docker / connectivity probes)
 
@@ -119,7 +122,7 @@ During active development, run only the tests related to the file being changed 
 
 Commands that never exit (dev server, watch modes) must be run in background in the Bash tool — otherwise the agent blocks indefinitely waiting for the process to return.
 
-This applies to: `start:dev`, `start:prod`, `test:watch`, and any other persistent process (including `start:worker` and `start:worker:dev`).
+This applies to: `start:dev`, `start:prod`, `test:watch`, and any other persistent process.
 
 ## Test Type Selection
 

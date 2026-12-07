@@ -21,6 +21,18 @@ services:
       context: .
       dockerfile: Dockerfile.dev
       target: worker
+    # Starts with the stack. Waits for dependencies (first run) and runs from
+    # source so it never touches the dist/ folder used by the API.
+    command:
+      - sh
+      - -c
+      - |
+        until [ -f node_modules/.package-lock.json ]; do
+          echo "waiting for npm install"; sleep 5
+        done
+        exec node_modules/.bin/ts-node src/worker.ts
+    init: true
+    restart: unless-stopped
     volumes:
       - .:/home/node/app
     environment:

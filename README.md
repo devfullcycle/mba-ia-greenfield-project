@@ -72,15 +72,14 @@ docker compose exec nestjs-api npm install
 # Cria o schema do banco (obrigatório — synchronize está desabilitado)
 docker compose exec nestjs-api npm run migration:run
 
-# Compila uma vez e inicia a API e o worker
+# Compila e inicia a API (o worker sobe sozinho com o compose)
 docker compose exec nestjs-api npm run build
 docker compose exec -d nestjs-api node dist/main
-docker compose exec -d video-worker node dist/worker
 ```
 
-> Os containers `nestjs-api` e `video-worker` sobem ociosos: os processos são iniciados pelos comandos acima. O bucket é criado automaticamente na inicialização.
+> O `video-worker` inicia o processo junto com o `docker compose up`; no primeiro uso, ele espera o `npm install` terminar. O container `nestjs-api` sobe ocioso, e a API é iniciada pelos comandos acima. O bucket é criado automaticamente.
 >
-> Para desenvolver com watch mode, use `npm run start:dev` (API) ou `npm run start:worker:dev` (worker). Os dois compartilham a pasta `dist/`, então não rode os dois watchers ao mesmo tempo.
+> Para desenvolver a API com watch mode, use `npm run start:dev`. O worker não recarrega sozinho: depois de alterar o código dele, rode `docker compose restart video-worker`.
 
 Serviços disponíveis:
 
