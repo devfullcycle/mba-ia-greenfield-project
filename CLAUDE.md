@@ -8,23 +8,42 @@ More info in the project overview: [docs/project-plan.md](docs/project-plan.md)
 
 ## Repository Structure
 
-This is a monorepo with two main areas:
+This is a monorepo with three main areas:
 
-- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Contains modules for users, channels, videos, comments, etc.
+- `nestjs-project/` — Backend API (NestJS 11, TypeScript, Express). Modules: auth, users, channels, videos, storage, queue, mail, plus the video worker.
 - `docs/` — Project documentation, architecture diagrams, and planning.
-- `next-frontend/` (Next.js) — not yet initialized
+- `next-frontend/` — Web app (Next.js 16, React 19, BFF through Route Handlers). Auth screens exist; no video screens yet.
 
 ## Architecture (C4 Container Diagram)
 
 See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
-- **Frontend** (Next.js) → calls API via REST, streams from Object Storage
+- **Frontend** (Next.js) → calls the API through its own Route Handlers (BFF); will upload to and stream from Object Storage (not built yet)
 - **API** (Nest.js) → business rules, auth, reads/writes DB, signs upload and playback URLs (clients upload directly to storage), publishes jobs to queue, sends emails
 - **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
-- **Database** (PostgreSQL) → users, channels, videos, comments, likes
+- **Database** (PostgreSQL) → users, channels, auth tokens, videos, job queue (comments and likes are planned)
 - **Object Storage** (S3/MinIO) → video files and thumbnails
 - **Message Queue** (pg-boss on PostgreSQL) → video processing job queue
 - **Email Service** (SMTP) → account confirmation and password recovery
+
+## Videos
+
+Backend only (`nestjs-project/src/{videos,storage,queue,worker}`). Video bytes never go through the API.
+
+**Flow:**
+1. `POST /videos` creates the draft and starts a multipart upload.
+2. `POST /videos/{publicId}/upload/signatures` presigns each operation (`upload_part`, `list_parts`, `complete`, `abort`); the client talks to storage directly.
+3. `POST /videos/{publicId}/upload/completion` checks the stored object and enqueues the `video.process` job.
+4. The worker extracts metadata with ffprobe and generates the thumbnail with FFmpeg.
+
+**Reading:** `GET /videos/{publicId}` (status, metadata, thumbnail URL), `.../playback` and `.../download` (short-lived presigned URLs; both require `ready`).
+
+**Rules:**
+- `processing_status`: `pending_upload` → `uploaded` → `processing` → `ready` | `failed`. `publication_status` is only `draft` for now.
+- `public_id` is the 11-char identifier used in URLs; the UUID `id` stays internal.
+- MP4 and WebM only, up to 10 GiB, in 64 MiB parts.
+- Every video belongs to a channel. All endpoints require auth and only the owner has access (others get 404). Anonymous viewing is planned.
+- Storage keys: `videos/{videoId}/source` and `videos/{videoId}/thumbnail.jpg`.
 
 ## Docker Networking
 
