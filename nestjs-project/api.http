@@ -118,3 +118,70 @@ Content-Type: {{contentType}}
   "token": "{{resetToken}}",
   "new_password": "new-password123"
 }
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS — UPLOAD (Fase 03)
+# O arquivo NUNCA passa pela API: o cliente envia cada parte direto ao
+# MinIO/S3 usando as URLs pré-assinadas devolvidas abaixo.
+# ─────────────────────────────────────────────
+
+@videoSlug = {{createVideo.response.body.$.slug}}
+
+### 10. Pré-cadastrar vídeo (draft) e obter URLs pré-assinadas das partes
+# @name createVideo
+POST {{baseUrl}}/videos
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "title": "Minha primeira viagem",
+  "file_name": "viagem.mp4",
+  "file_size": 734003200,
+  "content_type": "video/mp4"
+}
+
+# Enviar cada parte (fora do REST Client), guardando o header ETag:
+#   curl -sS -X PUT --upload-file parte-1.bin "<upload.parts[0].url>" -D - | grep -i etag
+# Partes: `split -b <upload.part_size> viagem.mp4 parte-`
+
+
+### 11. Consultar progresso para retomar um upload interrompido
+GET {{baseUrl}}/videos/{{videoSlug}}/upload
+Authorization: Bearer {{accessToken}}
+
+
+### 12. Concluir o upload e enfileirar o processamento (202)
+POST {{baseUrl}}/videos/{{videoSlug}}/upload/complete
+Authorization: Bearer {{accessToken}}
+Content-Type: {{contentType}}
+
+{
+  "parts": [
+    { "part_number": 1, "etag": "\"<etag da parte 1>\"" }
+  ]
+}
+
+
+###
+# ─────────────────────────────────────────────
+# VÍDEOS — LEITURA PÚBLICA, STREAMING E DOWNLOAD
+# Vídeos `ready` são públicos; os demais status só aparecem para o dono.
+# ─────────────────────────────────────────────
+
+### 13. Detalhes pela URL única (envie o token para ver seus vídeos não prontos)
+GET {{baseUrl}}/videos/{{videoSlug}}
+Authorization: Bearer {{accessToken}}
+
+
+### 14. Streaming — 302 para URL do storage, que responde 206 a Range
+GET {{baseUrl}}/videos/{{videoSlug}}/stream
+
+
+### 15. Download — 302 para URL com Content-Disposition: attachment
+GET {{baseUrl}}/videos/{{videoSlug}}/download
+
+
+### 16. Thumbnail (JPEG gerado pelo worker)
+GET {{baseUrl}}/videos/{{videoSlug}}/thumbnail

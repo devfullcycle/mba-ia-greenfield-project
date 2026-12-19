@@ -52,6 +52,54 @@ describe('JwtAuthGuard', () => {
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
   });
 
+  describe('optional authentication on @Public() routes', () => {
+    beforeEach(() => {
+      mockReflector.getAllAndOverride.mockReturnValue(true);
+    });
+
+    it('attaches request.user when a valid token is sent', async () => {
+      const token = jwtService.sign({ sub: 'owner-1', email: 'o@example.com' });
+      const request: Record<string, unknown> = {
+        headers: { authorization: `Bearer ${token}` },
+      };
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(request.user).toMatchObject({
+        sub: 'owner-1',
+        email: 'o@example.com',
+      });
+    });
+
+    it('lets the request through anonymously when the token is invalid', async () => {
+      const request: Record<string, unknown> = {
+        headers: { authorization: 'Bearer not-a-jwt' },
+      };
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(request.user).toBeUndefined();
+    });
+
+    it('lets the request through anonymously when the token is signed with another secret', async () => {
+      const foreign = new JwtService({ secret: 'other-secret' }).sign({
+        sub: 'x',
+        email: 'x@example.com',
+      });
+      const request: Record<string, unknown> = {
+        headers: { authorization: `Bearer ${foreign}` },
+      };
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(request.user).toBeUndefined();
+    });
+
+    it('does not set request.user without an Authorization header', async () => {
+      const request: Record<string, unknown> = { headers: {} };
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(request.user).toBeUndefined();
+    });
+  });
+
   it('passes with a valid JWT and attaches payload to request.user', async () => {
     const token = jwtService.sign({ sub: 'user-1', email: 'a@example.com' });
     const request: Record<string, unknown> = {

@@ -10,6 +10,8 @@ import { BEARER_PREFIX } from '../auth.constants';
 import { JwtPayload } from '../auth.types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
+type GuardedRequest = { headers: Record<string, string>; user?: unknown };
+
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -22,25 +24,37 @@ export class JwtAuthGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) return true;
+    const request = context.switchToHttp().getRequest<GuardedRequest>();
 
-    const request = context
-      .switchToHttp()
-      .getRequest<{ headers: Record<string, string>; user: unknown }>();
-    const authHeader = request.headers?.authorization;
-
-    if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
-      throw new UnauthorizedException();
+    if (isPublic) {
+      // Optional authentication: public routes identify the caller when a
+      // valid token is sent (e.g. the owner of a non-ready video), but never
+      // reject the request because of a missing or invalid token.
+      const payload = await this.verifyBearer(request);
+      if (payload) request.user = payload;
+      return true;
     }
 
-    const token = authHeader.slice(BEARER_PREFIX.length);
-
-    try {
-      const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      request.user = payload;
-      return true;
-    } catch {
+    const payload = await this.verifyBearer(request);
+    if (!payload) {
       throw new UnauthorizedException();
+    }
+    request.user = payload;
+    return true;
+  }
+
+  private async verifyBearer(
+    request: GuardedRequest,
+  ): Promise<JwtPayload | null> {
+    const authHeader = request.headers?.authorization;
+    if (!authHeader || !authHeader.startsWith(BEARER_PREFIX)) {
+      return null;
+    }
+    const token = authHeader.slice(BEARER_PREFIX.length);
+    try {
+      return await this.jwtService.verifyAsync<JwtPayload>(token);
+    } catch {
+      return null;
     }
   }
 }

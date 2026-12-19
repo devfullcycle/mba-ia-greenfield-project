@@ -128,4 +128,36 @@ describe('exportSpec (integration)', () => {
       }
     }
   });
+
+  it('documents the 7 video routes, protecting only the upload ones', () => {
+    const paths = document.paths as Record<
+      string,
+      Record<string, Record<string, unknown>>
+    >;
+    const videoRoutes = [
+      { path: '/videos', method: 'post', protected: true },
+      { path: '/videos/{slug}/upload', method: 'get', protected: true },
+      {
+        path: '/videos/{slug}/upload/complete',
+        method: 'post',
+        protected: true,
+      },
+      { path: '/videos/{slug}', method: 'get', protected: false },
+      { path: '/videos/{slug}/stream', method: 'get', protected: false },
+      { path: '/videos/{slug}/download', method: 'get', protected: false },
+      { path: '/videos/{slug}/thumbnail', method: 'get', protected: false },
+    ];
+
+    for (const route of videoRoutes) {
+      const operation = paths[route.path]?.[route.method];
+      expect(operation).toBeDefined();
+      expect(typeof operation.summary).toBe('string');
+      const security = operation.security as
+        | Array<Record<string, unknown>>
+        | undefined;
+      expect(Boolean(security?.some((req) => 'access-token' in req))).toBe(
+        route.protected,
+      );
+    }
+  });
 });

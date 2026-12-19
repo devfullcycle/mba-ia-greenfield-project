@@ -7,10 +7,10 @@ C4Container
     Container_Boundary(c1, "StreamTube") {
         Container(frontend, "Frontend", "Next.js", "Platform interface")
         Container(api, "API", "Nest.js", "Business rules and authentication")
-        Container(worker, "Video Worker", "FFmpeg", "Processes videos in background")
+        Container(worker, "Video Worker", "Nest.js + FFmpeg", "Separate process: extracts duration/metadata and thumbnail")
         ContainerDb(db, "Database", "PostgreSQL", "Users, channels, videos, comments, likes")
-        ContainerDb(storage, "Object Storage", "S3 or MinIO", "Video files and thumbnails")
-        ContainerQueue(queue, "Message Queue", "TBD", "Enqueues video processing jobs")
+        ContainerDb(storage, "Object Storage", "S3 API (MinIO locally)", "Original video files and thumbnails (private bucket, presigned URLs)")
+        ContainerQueue(queue, "Message Queue", "BullMQ on Redis", "video-processing queue (job video.process)")
     }
 
     System_Ext(email, "Email Service", "Account confirmation and password recovery")
@@ -18,15 +18,15 @@ C4Container
     Rel(anonUser, frontend, "Uses", "HTTPS")
     Rel(authUser, frontend, "Uses", "HTTPS")
     Rel(frontend, api, "Calls", "REST")
-    Rel(frontend, storage, "Streams", "HTTPS")
+    Rel(frontend, storage, "Uploads parts / streams / downloads", "HTTPS presigned URLs")
 
     Rel(api, db, "Reads/Writes")
-    Rel(api, storage, "Uploads")
+    Rel(api, storage, "Multipart control + presigns URLs")
     Rel(api, queue, "Publishes job")
     Rel(api, email, "Sends email", "SMTP")
 
     Rel(queue, worker, "Delivers job")
-    Rel(worker, storage, "Reads/Saves")
+    Rel(worker, storage, "Reads original / saves thumbnail")
     Rel(worker, db, "Updates")
 
     UpdateElementStyle(anonUser, $bgColor="#37474F", $fontColor="#ECEFF1", $borderColor="#78909C")
