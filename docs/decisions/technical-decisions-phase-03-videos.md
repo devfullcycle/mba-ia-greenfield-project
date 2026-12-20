@@ -55,6 +55,7 @@ _Subprojects in scope:_
 - Confirm versions with `npm view pg-boss version`. Context7 lists pg-boss 12.38.2; web sources disagree. pg-boss requires Node 22.12+ and PostgreSQL 13+ (the project uses `node:25.6.0-slim` and PostgreSQL 17).
 
 **Decision:** Option B — pg-boss on PostgreSQL
+**Libraries:** pg-boss
 
 ---
 
@@ -141,6 +142,9 @@ _Subprojects in scope:_
 - MinIO is not yet in `nestjs-project/compose.yaml`; adding the service, port `9000:9000` and bucket provisioning is implementation work for this phase, following TD-02.
 
 **Decision:** Option A — S3 multipart upload directly to storage with presigned URLs
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
+**Revisions:**
+- 2026-11-29 — MinIO does not support the `AbortIncompleteMultipartUpload` lifecycle action (it rejects a rule with only that action and silently drops it when combined with others), so locally the storage-side cleanup of abandoned multipart uploads is MinIO's native stale-upload expiry, set to 48h via `MINIO_API_STALE_UPLOADS_EXPIRY` on the `minio` service (above the 24h reconciliation threshold, which stays the primary mechanism); the `AbortIncompleteMultipartUpload` lifecycle rule remains a requirement of the S3 bucket in production. The official `minio/minio` and `minio/mc` images are no longer published on Docker Hub; Compose uses `cgr.dev/chainguard/minio` for the server and the bucket-provisioning one-shot. Rationale: found during SI-03.1.1 — `mc ilm rule export` showed the abort action discarded, and the official images could not be pulled.
 
 ---
 

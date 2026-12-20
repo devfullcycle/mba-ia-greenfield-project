@@ -4,8 +4,22 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": "ts-jest"
+    "^.+\\.ts$": "ts-jest",
+    "^.+\\.js$": [
+      "ts-jest",
+      {
+        "tsconfig": {
+          "allowJs": true,
+          "module": "commonjs",
+          "moduleResolution": "node10",
+          "ignoreDeprecations": "5.0"
+        }
+      }
+    ]
   },
-  "setupFiles": ["dotenv/config"],
+  "transformIgnorePatterns": [
+    "/node_modules/(?!(pg-boss|rrule-temporal|serialize-error|temporal-spec|non-error)/)"
+  ],
+  "setupFiles": ["dotenv/config", "<rootDir>/../src/test/setup-env.ts"],
   "testTimeout": 60000
 }

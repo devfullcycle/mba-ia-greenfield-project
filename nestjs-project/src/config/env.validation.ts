@@ -1,4 +1,8 @@
 import * as Joi from 'joi';
+import {
+  PG_BOSS_DEFAULT_SCHEMA,
+  PG_BOSS_SCHEMA_PATTERN,
+} from '../queue/queue.constants';
 
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -21,4 +25,19 @@ export const envValidationSchema = Joi.object({
   MAIL_PORT: Joi.number().default(1025),
   MAIL_FROM: Joi.string().default('"StreamTube" <noreply@streamtube.com>'),
   SWAGGER_ENABLED: Joi.string().valid('true', 'false').default('false'),
+  S3_ENDPOINT: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .required(),
+  S3_PUBLIC_ENDPOINT: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .required(),
+  S3_REGION: Joi.string().required(),
+  S3_ACCESS_KEY_ID: Joi.string().required(),
+  S3_SECRET_ACCESS_KEY: Joi.string().required(),
+  S3_BUCKET: Joi.string()
+    .pattern(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+    .required(),
+  PG_BOSS_SCHEMA: Joi.string()
+    .pattern(PG_BOSS_SCHEMA_PATTERN)
+    .default(PG_BOSS_DEFAULT_SCHEMA),
 });

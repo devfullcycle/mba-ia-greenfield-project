@@ -1,5 +1,8 @@
 # compiled output
 /dist
+/dist-worker
+# local test files (scripts/upload-video.mjs demos)
+/tmp
 /node_modules
 /build
 

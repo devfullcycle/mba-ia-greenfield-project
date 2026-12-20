@@ -13,6 +13,8 @@ docker compose ps   # all services must show status "running"
 Then verify each infrastructure service is actually ready to accept connections — not just running:
 
 - **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
+- **MinIO:** `docker compose ps minio` shows `healthy`, and `minio-init` exited with code `0` (bucket created)
+- **Video worker:** `docker compose logs video-worker` contains `Video worker started`
 
 Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
 
@@ -33,7 +35,11 @@ docker compose exec nestjs-api npm run start:dev
 
 Services:
 - `nestjs-api` — NestJS API, port `3000`
-- `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`; also hosts the pg-boss queue (schema `PG_BOSS_SCHEMA`, default `pgboss`)
+- `mailpit` — SMTP sink, ports `1025` (SMTP) and `8025` (web UI)
+- `minio` — S3-compatible object storage, ports `9000` (S3 API) and `9001` (console), image `cgr.dev/chainguard/minio`
+- `minio-init` — one-shot that creates the `S3_BUCKET` bucket (idempotent) and exits
+- `video-worker` — video processing worker (FFmpeg), no published port; built from `Dockerfile.worker.dev`
 
 All verification and teardown commands run on the **host machine**:
 
@@ -93,6 +99,10 @@ docker compose exec nestjs-api npm run test:e2e   # already configured
 
 Parallel execution causes FK violations, deadlocks, and cross-suite contamination because suites truncate or seed shared tables concurrently.
 
+**Video worker and tests:**
+- The FFmpeg-dependent suite (`video-processing.handler.integration-spec.ts`) is skipped in `nestjs-api`, whose image has no FFmpeg. Run the worker tests inside the worker container: `docker compose exec video-worker npx jest src/worker --runInBand`.
+- Tests share the database with the running worker but **not the queue**: `src/test/setup-env.ts` (loaded by both Jest configs) sets `PG_BOSS_SCHEMA=pgboss_test`, while the worker polls the default `pgboss` schema. The full suite (`npm test`, `npm run test:e2e`) therefore runs with the whole Compose stack up; never point the tests at the worker's schema, or the worker will consume and process the jobs the tests enqueue.
+
 During active development, run only the tests related to the file being changed (`npm test -- path/to/file.spec.ts`). Before declaring a task done, run the full suite — see the global `CLAUDE.md` → "Definition of Done (Technical)".
 
 ## Long-running Processes
@@ -148,6 +158,71 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 
 - Each domain feature gets its own module (e.g., `UsersModule`, `VideosModule`) registered in `AppModule`
 - Controllers handle HTTP routing; Services hold business logic; both are scoped to their module
+
+## Videos (Phase 03)
+
+Decisions: `docs/decisions/technical-decisions-phase-03-videos.md`. Plan and progress: `docs/phases/phase-03-videos/`.
+
+### Modules and processes
+
+| Path | Role | Loaded by |
+|---|---|---|
+| `src/storage/` | `StorageService`: S3 client (AWS SDK v3) for multipart upload, presigned URLs, head/put/delete. Two endpoints: `S3_ENDPOINT` (internal, `http://minio:9000`) and `S3_PUBLIC_ENDPOINT` (host-facing, used only to sign URLs handed to clients) | API + worker |
+| `src/queue/` | `QueueService` wrapping pg-boss: queue creation on startup, `sendInTransaction` (enqueue inside a TypeORM transaction), `work`, `workWithMetadata`, `schedule` | API + worker |
+| `src/videos/` | `VideosModule`: HTTP endpoints, draft creation, part signing, upload finalize, read/playback/download URLs | API only |
+| `src/worker/` + `src/worker.ts` | `WorkerModule` in a standalone Nest application context (no HTTP listener): job handlers and FFmpeg services | worker only |
+| `src/database/typeorm-options.ts` | TypeORM options shared by `AppModule` and `WorkerModule` | API + worker |
+
+The worker compiles to `dist-worker/` (`tsconfig.worker.json`, `npm run build:worker`) and runs with `exec node dist-worker/worker` under tini, so SIGTERM reaches it and pg-boss stops cleanly. It does **not** watch files: after changing worker code, run `docker compose restart video-worker`. Only `Dockerfile.worker.dev` installs `ffmpeg`/`ffprobe`; the API image has none.
+
+### Upload flow (never through the API)
+
+The file bytes go straight from the client to MinIO with presigned S3 multipart URLs; the API only signs and verifies.
+
+1. `POST /videos/uploads` — validates size (≤ 10 GiB) and format (`video/mp4` + `.mp4`, `video/webm` + `.webm`), creates the draft row (`uploading`), starts the multipart upload and returns `public_id`, `part_size_bytes` (16 MiB) and `part_count`.
+2. `POST /videos/:public_id/upload/parts` — signs up to 100 `UploadPart` URLs per request (valid 1 h).
+3. The client `PUT`s each part to MinIO.
+4. `POST /videos/:public_id/upload/complete` — completes the multipart upload, checks the object with `HeadObject`, then in **one transaction** sets the video to `processing` and enqueues the `video-processing` job.
+
+Reference client: `scripts/upload-video.mjs`. It runs on the **host** (it reads a local file and talks to `localhost`). This is the only exception to the container-only rule, and it is documented in `README.md`.
+
+### Read endpoints
+
+- `GET /videos/:public_id` — metadata, status and a presigned thumbnail URL.
+- `GET /videos/:public_id/playback` — presigned GET URL (2 h); S3 range requests give progressive streaming.
+- `GET /videos/:public_id/download` — presigned GET URL (15 min) with `Content-Disposition: attachment`.
+
+All video endpoints require JWT (global guard) and are **owner-only** in Phase 03 (ambiguity `AMB-1` in `validation.md`, resolved by `TD-14`; public visibility arrives in Phase 04). A malformed `public_id`, a missing video and another user's video all answer `404 VIDEO_NOT_FOUND`. `public_id` is 11 base64url characters, unique in the database, with retry on collision.
+
+### Status lifecycle
+
+`uploading → processing → ready | failed` (`videos.processing_status`). `uploading` is the draft state. Per `TD-10`, the processing status is the system lifecycle only; the publication status (user decision) is a separate field that Phase 04 adds. `failure_reason` records why a video failed:
+
+| Reason | Set by |
+|---|---|
+| `UNSUPPORTED_FORMAT` | worker: codecs outside the allowlist (mp4: H.264/AAC; webm: VP8/VP9/AV1 with Opus/Vorbis) |
+| `CORRUPT_FILE` | worker: ffprobe cannot read the file |
+| `PROCESSING_FAILED` | DLQ handler, after the retries are exhausted |
+| `UPLOAD_INCOMPLETE` | reconciliation sweep, for a draft still `uploading` after 24 h |
+
+Every worker status change is a conditional update (`WHERE processing_status = <expected>`), so duplicated or late jobs are no-ops.
+
+### Queues (pg-boss)
+
+| Queue | Producer | Consumer |
+|---|---|---|
+| `video-processing` (`{ video_id }`, 2 retries with backoff, 2 h expiry, 120 s heartbeat) | API, on complete | `VideoProcessingHandler`: ffprobe → allowlist → thumbnail (`ffmpeg`, frame at 10% of the duration) → `ready` |
+| `video-processing-dlq` | pg-boss, after the retries | `VideoProcessingDeadLetterHandler` → `failed` / `PROCESSING_FAILED` |
+| `video-upload-reconcile` | pg-boss cron `0 * * * *` (UTC) | `UploadReconciliationHandler` → `failed` / `UPLOAD_INCOMPLETE` and aborts the multipart upload |
+
+Error handling in the worker: a `PermanentMediaError` marks the video `failed` and completes the job; any other error is rethrown so pg-boss retries it and, at the end, sends it to the DLQ.
+
+### Storage layout
+
+- Original: `videos/{video.id}/original`
+- Thumbnail: `videos/{video.id}/thumbnail.jpg`
+
+Abandoned multipart uploads are cleaned by the hourly reconciliation (primary mechanism) and, as a fallback, by MinIO's `MINIO_API_STALE_UPLOADS_EXPIRY=48h`. MinIO ignores the S3 `AbortIncompleteMultipartUpload` lifecycle action, so that rule only applies to production S3.
 
 ## Code Conventions
 

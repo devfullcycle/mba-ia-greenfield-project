@@ -57,6 +57,60 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Video upload reference client
+
+`scripts/upload-video.mjs` runs the whole video upload flow, standing in for the browser client in Phase 03:
+
+1. `POST /videos/uploads`.
+2. Presigned part URLs in batches of up to 100.
+3. Parallel part uploads straight to the storage, retrying only the failed part.
+4. `upload/complete`.
+5. Polls `GET /videos/:public_id` until the video is `ready` or `failed`.
+
+The file bytes never pass through the API: they go to the storage URLs (`http://localhost:9000`).
+
+**Run it on the host, not in a container.** This is a deliberate exception to the "commands run inside the container" rule. The script is an external client like a browser, and the part URLs are signed for the public storage endpoint (`S3_PUBLIC_ENDPOINT=http://localhost:9000`), which only resolves from the host. It needs Node 20+ and has no dependencies.
+
+Prerequisites: `docker compose up -d`, which includes `minio` and `video-worker`, and the API running (`docker compose exec nestjs-api npm run start:dev`).
+
+```bash
+# 1. Get an access token. The user must be confirmed; the API returns access_token.
+curl -s -X POST http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.com","password":"your-password"}'
+
+# 2. Upload a video (.mp4 with H.264/AAC, or .webm with VP8/VP9/AV1 + Opus/Vorbis)
+node scripts/upload-video.mjs --token <access_token> --file path/to/video.mp4
+
+# Options: --api http://localhost:3000  --concurrency 4
+#          --interrupt-part <n>  (demo: aborts the first attempt of part n mid-transfer;
+#                                 only that part is sent again)
+```
+
+The script prints the `public_id`, the upload progress, the final status, the duration, the resolution and the codecs.
+
+### Generating large test files
+
+The `tmp/` folder is git-ignored. These commands use the FFmpeg inside the `video-worker` container:
+
+```bash
+# ~50 MB, 1080p H.264/AAC, 30 s
+docker compose exec -w /home/node/app/tmp video-worker \
+  ffmpeg -f lavfi -i testsrc2=size=1920x1080:rate=30:duration=30 -f lavfi -i sine=duration=30 \
+  -c:v libx264 -preset veryfast -b:v 13M -maxrate 13M -bufsize 26M -pix_fmt yuv420p \
+  -c:a aac -movflags +faststart sample-50mb.mp4
+
+# ~10 GB: a 200 MB constant-bitrate segment repeated 50 times without re-encoding
+docker compose exec -w /home/node/app/tmp video-worker \
+  ffmpeg -f lavfi -i testsrc2=size=1920x1080:rate=30:duration=20 -f lavfi -i sine=duration=20 \
+  -c:v libx264 -preset ultrafast -b:v 80M -minrate 80M -maxrate 80M -bufsize 80M \
+  -x264-params nal-hrd=cbr -pix_fmt yuv420p -c:a aac segment-200mb.mp4
+docker compose exec -w /home/node/app/tmp video-worker \
+  ffmpeg -stream_loop 49 -i segment-200mb.mp4 -c copy sample-10gb.mp4
+
+node scripts/upload-video.mjs --token <access_token> --file tmp/sample-10gb.mp4
+```
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

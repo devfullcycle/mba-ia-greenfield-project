@@ -2,8 +2,9 @@
 kind: phase
 name: phase-03-videos
 sources_mtime:
-  docs/project-plan.md: "2026-11-29T16:37:54Z"
-  docs/decisions/technical-decisions-phase-03-videos.md: "2026-11-29T17:01:22Z"
+  docs/phases/phase-03-videos/library-refs.md: "2026-12-20T16:28:16Z"
+  docs/project-plan.md: "2026-11-29T20:24:44Z"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-20T16:18:42Z"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-10-28T14:39:40Z"
   docs/decisions/technical-decisions-next-frontend-config-base.md: "2026-10-28T14:39:40Z"
   docs/decisions/technical-decisions-next-frontend-msw-foundation.md: "2026-10-28T14:39:40Z"
@@ -52,28 +53,29 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| phase-03-videos/TD-01 | phase | Backend | Message queue technology for video processing jobs | decided | B — pg-boss on PostgreSQL | — |
+| phase-03-videos/TD-01 | phase | Backend | Message queue technology for video processing jobs | decided | B — pg-boss on PostgreSQL | pg-boss |
 | phase-03-videos/TD-02 | phase | Backend | Bucket layout and object key naming | decided | A — one bucket, one prefix per video (internal UUID) | — |
 | phase-03-videos/TD-03 | phase | Cross-layer | How thumbnails are delivered to the browser | decided | A — private thumbnails via presigned GET URLs | — |
-| phase-03-videos/TD-04 | phase | Cross-layer | Upload protocol for files up to 10GB | decided | A — S3 multipart direct to storage with presigned URLs | — |
+| phase-03-videos/TD-04 | phase | Cross-layer | Upload protocol for files up to 10GB | decided | A — S3 multipart upload direct to storage with presigned URLs | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+|     └─ Last revision: 2026-11-29 — MinIO does not support the `AbortIncompleteMultipartUpload` lifecycle action… | | | | | | |
 | phase-03-videos/TD-05 | phase | Cross-layer | Draft pre-registration and upload-completion handshake | decided | A — client-driven handshake (init → parts → finalize) | — |
-| phase-03-videos/TD-06 | phase | Cross-layer | Browser upload client and signing contract | decided | B — custom client over `fetch`, project-defined endpoints | — |
+| phase-03-videos/TD-06 | phase | Cross-layer | Browser upload client and signing contract | decided | B — custom client over `fetch` with project-defined endpoints | — |
 |     └─ Last revision: 2026-11-29 — Phase 03 has no browser client (video UI out of scope): E2E tests exercise init… | | | | | | |
-| phase-03-videos/TD-07 | phase | Backend | Worker codebase and packaging | decided | A — same `nestjs-project` codebase, separate entrypoint/Compose service | — |
-| phase-03-videos/TD-08 | phase | Backend | FFmpeg integration in Node.js | decided | A — spawn `ffprobe`/`ffmpeg` via `child_process` | — |
-|     └─ Last revision: 2026-11-29 — Persisted metadata set for Phase 03: duration, width, height, video codec, audi… | | | | | | |
-| phase-03-videos/TD-09 | phase | Backend | How the worker reads the source video | decided | A — presigned GET URL from storage (HTTP range requests) | — |
-| phase-03-videos/TD-10 | phase | Cross-layer | Status model for the video | decided | B — two fields: processing status + publication status | — |
-| phase-03-videos/TD-11 | phase | Backend | What happens when processing fails | decided | B — permanent errors in worker; exhausted retries via DLQ | — |
+| phase-03-videos/TD-07 | phase | Backend | Worker codebase and packaging | decided | A — same `nestjs-project` codebase, separate entrypoint and Compose service | — |
+| phase-03-videos/TD-08 | phase | Backend | FFmpeg integration in Node.js | decided | A — spawn `ffprobe`/`ffmpeg` directly with `child_process` | — |
+|     └─ Last revision: 2026-11-29 — Persisted metadata set for Phase 03: duration, width, height, video codec… | | | | | | |
+| phase-03-videos/TD-09 | phase | Backend | How the worker reads the source video | decided | A — read from storage via presigned GET URL (HTTP range requests) | — |
+| phase-03-videos/TD-10 | phase | Cross-layer | Status model for the video | decided | B — two independent fields: processing status and publication status | — |
+| phase-03-videos/TD-11 | phase | Backend | What happens when processing fails | decided | B — permanent errors handled in the worker; exhausted retries go to a DLQ | — |
 | phase-03-videos/TD-12 | phase | Cross-layer | How the frontend learns about status changes | decided | A — polling through the BFF while processing | — |
 | phase-03-videos/TD-13 | phase | Cross-layer | Public video identifier for the unique URL | decided | B — random short ID in a dedicated unique column | — |
-| phase-03-videos/TD-14 | phase | Cross-layer | Playback (streaming) and download delivery | decided | A — progressive playback via presigned GET URLs | — |
-|     └─ Last revision: 2026-11-29 — Phase 03 access rule: only the authenticated owner of a video can obtain its pl… | | | | | | |
-| phase-03-videos/TD-15 | phase | Cross-layer | Accepted video formats policy | decided | A — allowlist at upload init + codec check in worker | — |
+| phase-03-videos/TD-14 | phase | Cross-layer | Playback (streaming) and download delivery | decided | A — progressive playback from storage via presigned GET URLs | — |
+|     └─ Last revision: 2026-11-29 — Phase 03 access rule: only the authenticated owner of a video can obtain… | | | | | | |
+| phase-03-videos/TD-15 | phase | Cross-layer | Accepted video formats policy | decided | A — allowlist at upload init + codec verification in the worker | — |
 
 _Source files:_
 
-- phase-03-videos — `docs/decisions/technical-decisions-phase-03-videos.md` (scope_type: phase, related_phases: [3])
+- phase-03-videos — `docs/decisions/technical-decisions-phase-03-videos.md` (scope_type: phase)
 
 ## Capability Coverage
 
@@ -94,11 +96,11 @@ _Source files:_
 ### phase-03-videos/TD-01
 
 **Recommendation:** the project already runs PostgreSQL, has no Redis, and runs only through Docker Compose. Transactional enqueue with the draft video row removes the "draft without job" inconsistency without extra patterns, and the heartbeat/expiration model matches multi-minute FFmpeg jobs. Expected volume is one job per upload, so the lower throughput is not the bottleneck. The queue does not depend on file size: the job carries only a reference to the stored object.
-**Libraries:** —
+**Libraries:** pg-boss
 
 ### phase-03-videos/TD-02
 
-**Recommendation:** one bucket keeps provisioning minimal in Docker and production, and a per-video prefix makes all of a video's files easy to find and remove together. With private thumbnails (TD-03) there is no per-type access difference left. Keys never use the user's original filename (stored in the database and applied on download through `Content-Disposition`), and never use the public short ID (TD-13), so links can change without moving objects.
+**Recommendation:** Keyed by the internal UUID — one bucket keeps provisioning minimal in Docker and production, and a per-video prefix makes all of a video's files easy to find and remove together. With private thumbnails (TD-03) there is no per-type access difference left. Keys never use the user's original filename (stored in the database and applied on download through `Content-Disposition`), and never use the public short ID (TD-13), so links can change without moving objects.
 **Libraries:** —
 
 ### phase-03-videos/TD-03
@@ -109,7 +111,10 @@ _Source files:_
 ### phase-03-videos/TD-04
 
 **Recommendation:** it is the only option that keeps 10 GB of traffic entirely off NestJS and the Next.js BFF, and it matches the strict-BFF decision that already anticipated presigned storage URLs for videos. Per-part retry covers connection drops. The costs are configuration, not ongoing load.
-**Libraries:** —
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
+
+**Revisions:**
+- 2026-11-29 — MinIO does not support the `AbortIncompleteMultipartUpload` lifecycle action (it rejects a rule with only that action and silently drops it when combined with others), so locally the storage-side cleanup of abandoned multipart uploads is MinIO's native stale-upload expiry, set to 48h via `MINIO_API_STALE_UPLOADS_EXPIRY` on the `minio` service (above the 24h reconciliation threshold, which stays the primary mechanism); the `AbortIncompleteMultipartUpload` lifecycle rule remains a requirement of the S3 bucket in production. The official `minio/minio` and `minio/mc` images are no longer published on Docker Hub; Compose uses `cgr.dev/chainguard/minio` for the server and the bucket-provisioning one-shot. Rationale: found during SI-03.1.1 — `mc ilm rule export` showed the abort action discarded, and the official images could not be pulled.
 
 ### phase-03-videos/TD-05
 

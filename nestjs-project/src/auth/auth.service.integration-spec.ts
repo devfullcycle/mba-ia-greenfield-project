@@ -17,7 +17,9 @@ import {
   TokenReuseDetectedException,
 } from '../common/exceptions/domain.exception';
 import { MailModule } from '../mail/mail.module';
+import type { MailService } from '../mail/mail.service';
 import { Channel } from '../channels/entities/channel.entity';
+import { Video } from '../videos/entities/video.entity';
 import { User } from '../users/entities/user.entity';
 import { UsersModule } from '../users/users.module';
 import {
@@ -32,7 +34,11 @@ import {
   VerificationTokenType,
 } from './entities/verification-token.entity';
 
-const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken];
+// The first module boot in a test run loads JWT, Mailer (Handlebars) and
+// TypeORM cold, which exceeds Jest's 5 s default hook timeout in the container.
+const AUTH_MODULE_BOOT_TIMEOUT_MS = 30000;
+
+const ALL_ENTITIES = [User, Channel, RefreshToken, VerificationToken, Video];
 
 async function createAuthTestModule(): Promise<TestingModule> {
   const ds = createTestDataSource(ALL_ENTITIES);
@@ -65,12 +71,15 @@ async function createAuthTestModule(): Promise<TestingModule> {
 
 function captureConfirmationToken(authService: AuthService): Promise<string> {
   return new Promise((resolve) => {
-    const mailServiceInstance = (authService as any).mailService;
+    const mailServiceInstance = (
+      authService as unknown as { mailService: MailService }
+    ).mailService;
     jest
       .spyOn(mailServiceInstance, 'sendConfirmationEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) =>
-        resolve(t),
-      );
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
+        resolve(t);
+        return Promise.resolve();
+      });
   });
 }
 
@@ -102,7 +111,7 @@ describe('AuthService — register (integration)', () => {
     dataSource = module.get(DataSource);
     verificationTokenRepository = dataSource.getRepository(VerificationToken);
     userRepository = dataSource.getRepository(User);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -193,7 +202,7 @@ describe('AuthService — confirm (integration)', () => {
     dataSource = module.get(DataSource);
     verificationTokenRepository = dataSource.getRepository(VerificationToken);
     userRepository = dataSource.getRepository(User);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -231,7 +240,7 @@ describe('AuthService — confirm (integration)', () => {
 
   it('throws TokenExpiredException for an expired token', async () => {
     const capturePromise = captureConfirmationToken(authService);
-    const { id: userId } = await authService.register({
+    await authService.register({
       email: 'expired@example.com',
       password: 'password123',
     });
@@ -262,7 +271,7 @@ describe('AuthService — resendConfirmation (integration)', () => {
     authService = module.get(AuthService);
     dataSource = module.get(DataSource);
     verificationTokenRepository = dataSource.getRepository(VerificationToken);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -316,7 +325,7 @@ describe('AuthService — login (integration)', () => {
     jwtService = module.get(JwtService);
     dataSource = module.get(DataSource);
     refreshTokenRepository = dataSource.getRepository(RefreshToken);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -395,7 +404,7 @@ describe('AuthService — refresh (integration)', () => {
     jwtService = module.get(JwtService);
     dataSource = module.get(DataSource);
     refreshTokenRepository = dataSource.getRepository(RefreshToken);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -511,7 +520,7 @@ describe('AuthService — logout (integration)', () => {
     authService = module.get(AuthService);
     dataSource = module.get(DataSource);
     refreshTokenRepository = dataSource.getRepository(RefreshToken);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -562,12 +571,15 @@ describe('AuthService — logout (integration)', () => {
 
 function capturePasswordResetToken(authService: AuthService): Promise<string> {
   return new Promise((resolve) => {
-    const mailServiceInstance = (authService as any).mailService;
+    const mailServiceInstance = (
+      authService as unknown as { mailService: MailService }
+    ).mailService;
     jest
       .spyOn(mailServiceInstance, 'sendPasswordResetEmail')
-      .mockImplementationOnce(async (_e: string, _n: string, t: string) =>
-        resolve(t),
-      );
+      .mockImplementationOnce((_e: string, _n: string, t: string) => {
+        resolve(t);
+        return Promise.resolve();
+      });
   });
 }
 
@@ -581,7 +593,7 @@ describe('AuthService — forgotPassword (integration)', () => {
     authService = module.get(AuthService);
     dataSource = module.get(DataSource);
     verificationTokenRepository = dataSource.getRepository(VerificationToken);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();
@@ -666,7 +678,7 @@ describe('AuthService — resetPassword (integration)', () => {
     verificationTokenRepository = dataSource.getRepository(VerificationToken);
     userRepository = dataSource.getRepository(User);
     refreshTokenRepository = dataSource.getRepository(RefreshToken);
-  });
+  }, AUTH_MODULE_BOOT_TIMEOUT_MS);
 
   afterAll(async () => {
     await dataSource.destroy();

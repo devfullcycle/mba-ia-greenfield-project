@@ -20,10 +20,10 @@ See `docs/diagrams/software-arch.mermaid` for the full diagram. Key containers:
 
 - **Frontend** (Next.js) → calls API via REST, streams from Object Storage
 - **API** (Nest.js) → business rules, auth, reads/writes DB, uploads to storage, publishes jobs to queue, sends emails
-- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage
+- **Video Worker** (FFmpeg) → consumes jobs from queue, processes videos, updates DB and storage — Compose service `video-worker`, same codebase as the API (`nestjs-project/src/worker.ts`)
 - **Database** (PostgreSQL) → users, channels, videos, comments, likes
-- **Object Storage** (S3/MinIO) → video files and thumbnails
-- **Message Queue** (TBD) → video processing job queue
+- **Object Storage** (S3/MinIO) → video files and thumbnails — Compose service `minio`; clients upload and stream directly from it through presigned URLs
+- **Message Queue** (pg-boss on PostgreSQL) → video processing job queue — no separate broker; jobs live in a dedicated schema of the same database, `pgboss` by default (`PG_BOSS_SCHEMA`; tests use `pgboss_test`) (`phase-03-videos/TD-01`)
 - **Email Service** (SMTP) → account confirmation and password recovery
 
 ## Docker Networking

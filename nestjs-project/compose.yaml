@@ -12,6 +12,36 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+
+  # Video worker (TD-07): same codebase, standalone Nest context with no HTTP
+  # listener and no published port. Reads the same .env as the API through the
+  # shared volume (DB_HOST=db, S3_ENDPOINT=http://minio:9000).
+  video-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker.dev
+    # Compiles, then `exec node` so the worker process receives SIGTERM
+    # directly and runs its shutdown hooks (pg-boss stop). `nest start --watch`
+    # dies on SIGTERM without signalling its child, so it is not used here;
+    # restart the service to pick up code changes.
+    command: ["sh", "-c", "npm run build:worker && exec node dist-worker/worker"]
+    # tini as PID 1 forwards SIGTERM to the worker and reaps zombies.
+    init: true
+    # pg-boss waits up to 30s for active jobs on a graceful stop.
+    stop_grace_period: 40s
+    volumes:
+      - .:/home/node/app
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
 
   db:
     image: postgres:17
@@ -33,4 +63,45 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  minio:
+    image: cgr.dev/chainguard/minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      # Storage-side backstop for abandoned multipart uploads. MinIO ignores the
+      # S3 lifecycle action AbortIncompleteMultipartUpload and cleans stale
+      # uploads natively instead; 48h keeps the hourly reconciliation sweep
+      # (24h threshold) as the primary mechanism. On S3 (production) the bucket
+      # uses an AbortIncompleteMultipartUpload lifecycle rule for the same role.
+      - MINIO_API_STALE_UPLOADS_EXPIRY=48h
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
+  # One-shot: creates the bucket (idempotent).
+  minio-init:
+    image: cgr.dev/chainguard/minio
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      - MINIO_ROOT_USER=${MINIO_ROOT_USER}
+      - MINIO_ROOT_PASSWORD=${MINIO_ROOT_PASSWORD}
+      - S3_BUCKET=${S3_BUCKET}
+    entrypoint: >
+      /bin/sh -c "
+      set -e;
+      mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\";
+      mc mb --ignore-existing \"local/$$S3_BUCKET\";
+      "
+
+volumes:
+  minio-data:

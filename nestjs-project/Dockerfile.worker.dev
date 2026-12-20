@@ -1,0 +1,14 @@
+# Video worker image (TD-07, TD-08): same Node base as the API image plus the
+# ffmpeg/ffprobe binaries from the OS packages. The base tag pins the Debian
+# release and therefore the FFmpeg major version. Dockerfile.dev (API) stays
+# without FFmpeg.
+FROM node:25.6.0-slim
+
+RUN apt update && apt install -y --no-install-recommends procps ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /home/node/app
+
+USER node
+
+CMD [ "sh", "-c", "npm run build:worker && exec node dist-worker/worker" ]
